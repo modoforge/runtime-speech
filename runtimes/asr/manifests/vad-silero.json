@@ -1,0 +1,21 @@
+{
+  "default_model": "silero-vad",
+  "kind": "vad",
+  "provider": "silero",
+  "supported_models": [
+    {
+      "bundled": true,
+      "capabilities": [
+        "vad"
+      ],
+      "id": "silero-vad",
+      "license": "MIT",
+      "recommended_for": [
+        "speech_activity_detection",
+        "lightweight_vad"
+      ],
+      "source": "https://github.com/snakers4/silero-vad",
+      "status": "validated"
+    }
+  ]
+}

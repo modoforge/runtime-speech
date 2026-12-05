@@ -1,0 +1,21 @@
+{
+  "default_model": "MossFormer2_SE_48K",
+  "kind": "speech-enhancement",
+  "provider": "clearvoice",
+  "supported_models": [
+    {
+      "capabilities": [
+        "speech_enhancement",
+        "denoise",
+        "48khz"
+      ],
+      "id": "MossFormer2_SE_48K",
+      "license": "Apache-2.0",
+      "sample_rate": 48000,
+      "source": "https://huggingface.co/alibabasglab/MossFormer2_SE_48K",
+      "status": "validated",
+      "upstream": "https://github.com/modelscope/ClearerVoice-Studio"
+    }
+  ],
+  "supports_background": false
+}

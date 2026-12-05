@@ -1,0 +1,57 @@
+{
+  "default_model": "htdemucs",
+  "features": {
+    "supports_background": true
+  },
+  "kind": "separation",
+  "provider": "demucs",
+  "supported_models": [
+    {
+      "capabilities": [
+        "music_separation",
+        "vocals",
+        "background",
+        "four_stems"
+      ],
+      "id": "htdemucs",
+      "license": "MIT",
+      "recommended_for": [
+        "general_music_separation",
+        "balanced_vocal_extraction"
+      ],
+      "source": "https://github.com/facebookresearch/demucs",
+      "status": "validated"
+    },
+    {
+      "capabilities": [
+        "music_separation",
+        "vocals",
+        "background",
+        "four_stems",
+        "fine_tuned"
+      ],
+      "id": "htdemucs_ft",
+      "license": "MIT",
+      "recommended_for": [
+        "harder_vocal_extraction",
+        "quality_over_speed"
+      ],
+      "source": "https://github.com/facebookresearch/demucs",
+      "status": "validated"
+    },
+    {
+      "capabilities": [
+        "music_separation",
+        "vocals",
+        "background"
+      ],
+      "id": "mdx_extra",
+      "license": "MIT",
+      "recommended_for": [
+        "lightweight_or_legacy_compatible_flows"
+      ],
+      "source": "https://github.com/facebookresearch/demucs",
+      "status": "validated"
+    }
+  ]
+}

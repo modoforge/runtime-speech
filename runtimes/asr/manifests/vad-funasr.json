@@ -1,0 +1,28 @@
+{
+  "default_model": "iic/speech_fsmn_vad_zh-cn-16k-common-pytorch",
+  "kind": "vad",
+  "provider": "funasr",
+  "supported_models": [
+    {
+      "capabilities": [
+        "vad",
+        "speech_segmentation"
+      ],
+      "id": "iic/speech_fsmn_vad_zh-cn-16k-common-pytorch",
+      "license": "Apache-2.0",
+      "recommended_for": [
+        "speech_activity_detection",
+        "long_audio_segmentation"
+      ],
+      "size_hint": "0.4M",
+      "source": "https://www.modelscope.cn/models/iic/speech_fsmn_vad_zh-cn-16k-common-pytorch",
+      "status": "validated",
+      "supported_language_count": 2,
+      "supported_language_source": "https://huggingface.co/funasr/fsmn-vad",
+      "supported_languages": [
+        "zh",
+        "en"
+      ]
+    }
+  ]
+}

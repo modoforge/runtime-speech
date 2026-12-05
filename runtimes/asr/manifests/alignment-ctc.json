@@ -1,0 +1,29 @@
+{
+  "default_model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+  "features": {
+    "default_granularity": "word",
+    "emits_word_scores": true,
+    "requires_segment_timestamps": false
+  },
+  "kind": "alignment",
+  "provider": "ctc",
+  "supported_models": [
+    {
+      "capabilities": [
+        "forced_alignment",
+        "word_timestamps",
+        "multilingual_alignment"
+      ],
+      "id": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+      "license": "CC-BY-NC-4.0",
+      "recommended_for": [
+        "text_preserving_alignment",
+        "multilingual_subtitle_timing"
+      ],
+      "source": "https://huggingface.co/MahmoudAshraf/mms-300m-1130-forced-aligner",
+      "status": "validated",
+      "supported_language_count": 158,
+      "supported_language_source": "https://huggingface.co/MahmoudAshraf/mms-300m-1130-forced-aligner"
+    }
+  ]
+}

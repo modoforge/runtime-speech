@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "modoforge-asr-firered-runtime"
+version = "0.1.0"
+description = "Standalone FireRed ASR + VAD runtime for ModoForge (Linux + CUDA)"
+requires-python = ">=3.10,<3.11"
+license = { text = "MIT" }
+authors = [{ name = "ModoForge" }]
+dependencies = [
+    "torch==2.1.0",
+    "torchaudio==2.1.0",
+    "transformers==4.51.3",
+    "numpy==1.26.1",
+    "cn2an==0.5.23",
+    "kaldiio==2.18.0",
+    "kaldi-native-fbank==1.15",
+    "sentencepiece==0.1.99",
+    "soundfile==0.12.1",
+    "textgrid",
+    "peft>=0.13.2",
+    "huggingface-hub>=0.30",
+    "langcodes>=3.5",
+    "language_data>=1.2",
+]
+
+# The installer preloads the pinned torch/torchaudio builds from the cu118
+# index. FireRed upstream source trees remain launcher-only PYTHONPATH entries.
+
+[project.scripts]
+modoforge-asr-firered-runtime = "modoforge_asr_firered_runtime.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "src/modoforge_asr_firered_runtime",
+    "src/modoforge_runtime_common",
+    "src/modoforge_runtime_protocol",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

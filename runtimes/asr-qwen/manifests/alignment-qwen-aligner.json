@@ -1,0 +1,44 @@
+{
+  "default_model": "Qwen/Qwen3-ForcedAligner-0.6B-hf",
+  "features": {
+    "default_granularity": "word",
+    "emits_word_scores": false,
+    "requires_segment_timestamps": false,
+    "supported_languages": [
+      "de",
+      "en",
+      "es",
+      "fr",
+      "it",
+      "ja",
+      "ko",
+      "pt",
+      "ru",
+      "yue",
+      "zh"
+    ]
+  },
+  "kind": "alignment",
+  "provider": "qwen-aligner",
+  "supported_models": [
+    {
+      "capabilities": [
+        "forced_alignment",
+        "word_timestamps",
+        "text_preserving_alignment",
+        "native_transformers",
+        "cuda_required"
+      ],
+      "id": "Qwen/Qwen3-ForcedAligner-0.6B-hf",
+      "license": "Apache-2.0",
+      "recommended_for": [
+        "word_level_subtitle_alignment",
+        "qwen_asr_timestamp_refinement"
+      ],
+      "size_hint": "0.6B",
+      "source": "https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B-hf",
+      "status": "validated",
+      "supported_language_count": 11
+    }
+  ]
+}

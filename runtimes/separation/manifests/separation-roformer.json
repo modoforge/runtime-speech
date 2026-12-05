@@ -1,0 +1,42 @@
+{
+  "default_model": "bs_roformer_vocals_gabox.ckpt",
+  "features": {
+    "supports_background": true
+  },
+  "kind": "separation",
+  "provider": "roformer",
+  "supported_models": [
+    {
+      "capabilities": [
+        "music_separation",
+        "vocals",
+        "background",
+        "roformer_checkpoint"
+      ],
+      "id": "bs_roformer_vocals_gabox.ckpt",
+      "license": "MIT",
+      "recommended_for": [
+        "dense_modern_mixes",
+        "strong_vocal_isolation"
+      ],
+      "source": "https://github.com/nomadkaraoke/python-audio-separator",
+      "status": "validated"
+    },
+    {
+      "capabilities": [
+        "music_separation",
+        "vocals",
+        "background",
+        "roformer_checkpoint"
+      ],
+      "id": "vocals_mel_band_roformer.ckpt",
+      "license": "MIT",
+      "recommended_for": [
+        "general_song_separation",
+        "conservative_vocal_extraction"
+      ],
+      "source": "https://github.com/nomadkaraoke/python-audio-separator",
+      "status": "validated"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "default_model": "pyannote/speaker-diarization-community-1",
+  "kind": "diarization",
+  "provider": "pyannote",
+  "supported_models": [
+    {
+      "capabilities": [
+        "speaker_diarization",
+        "speaker_turns",
+        "rttm"
+      ],
+      "id": "pyannote/speaker-diarization-community-1",
+      "license": "openraille",
+      "license_source": "https://huggingface.co/pyannote/speaker-diarization-community-1",
+      "recommended_for": [
+        "meetings",
+        "interviews",
+        "multi_speaker_segmentation"
+      ],
+      "requires_acceptance": true,
+      "source": "https://huggingface.co/pyannote/speaker-diarization-community-1",
+      "status": "validated"
+    }
+  ]
+}

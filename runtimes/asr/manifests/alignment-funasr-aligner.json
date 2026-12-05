@@ -1,0 +1,36 @@
+{
+  "default_model": "iic/speech_timestamp_prediction-v1-16k-offline",
+  "features": {
+    "default_granularity": "char",
+    "emits_word_scores": false,
+    "requires_segment_timestamps": false,
+    "supported_languages": [
+      "zh"
+    ]
+  },
+  "kind": "alignment",
+  "provider": "funasr-aligner",
+  "supported_models": [
+    {
+      "capabilities": [
+        "forced_alignment",
+        "character_timestamps",
+        "chinese_alignment"
+      ],
+      "id": "iic/speech_timestamp_prediction-v1-16k-offline",
+      "license": "Apache-2.0",
+      "recommended_for": [
+        "chinese_character_alignment",
+        "text_preserving_alignment"
+      ],
+      "size_hint": "38M",
+      "source": "https://modelscope.cn/models/iic/speech_timestamp_prediction-v1-16k-offline",
+      "status": "validated",
+      "supported_language_count": 1,
+      "supported_language_source": "https://modelscope.cn/models/iic/speech_timestamp_prediction-v1-16k-offline",
+      "supported_languages": [
+        "zh"
+      ]
+    }
+  ]
+}

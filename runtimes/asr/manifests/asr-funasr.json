@@ -1,0 +1,144 @@
+{
+  "default_model": "iic/SenseVoiceSmall",
+  "features": {
+    "is_realtime": false,
+    "language_input": "unsupported",
+    "requires_audio_url": false,
+    "requires_chunking": false,
+    "supports_diarization": false,
+    "supports_segment_timestamps": true,
+    "supports_word_timestamps": false
+  },
+  "kind": "asr",
+  "provider": "funasr",
+  "supported_models": [
+    {
+      "capabilities": [
+        "asr",
+        "segment_timestamps",
+        "language_identification",
+        "speech_emotion_recognition",
+        "audio_event_detection"
+      ],
+      "id": "iic/SenseVoiceSmall",
+      "license": "Apache-2.0",
+      "recommended_for": [
+        "multilingual_asr",
+        "speech_understanding",
+        "cpu_inference"
+      ],
+      "size_hint": "234M",
+      "source": "https://www.modelscope.cn/models/iic/SenseVoiceSmall",
+      "status": "validated",
+      "supported_language_count": 5,
+      "supported_language_source": "https://www.modelscope.cn/models/iic/SenseVoiceSmall",
+      "supported_languages": [
+        "zh",
+        "yue",
+        "en",
+        "ja",
+        "ko"
+      ]
+    },
+    {
+      "capabilities": [
+        "asr",
+        "llm_asr",
+        "chinese_dialects",
+        "regional_accents",
+        "lyrics",
+        "rap_speech"
+      ],
+      "id": "FunAudioLLM/Fun-ASR-Nano-2512",
+      "license": "Apache-2.0",
+      "recommended_for": [
+        "gpu_asr",
+        "contextual_transcription",
+        "chinese_dialects"
+      ],
+      "size_hint": "800M",
+      "source": "https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512",
+      "status": "validated",
+      "supported_language_count": 3,
+      "supported_language_source": "https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512",
+      "supported_languages": [
+        "zh",
+        "en",
+        "ja"
+      ]
+    },
+    {
+      "capabilities": [
+        "asr",
+        "llm_asr",
+        "multilingual_asr"
+      ],
+      "id": "FunAudioLLM/Fun-ASR-MLT-Nano-2512",
+      "license": "Apache-2.0",
+      "recommended_for": [
+        "gpu_asr",
+        "multilingual_transcription",
+        "east_southeast_asian_languages"
+      ],
+      "size_hint": "800M",
+      "source": "https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-MLT-Nano-2512",
+      "status": "validated",
+      "supported_language_count": 31,
+      "supported_language_source": "https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512",
+      "supported_languages": [
+        "zh",
+        "en",
+        "yue",
+        "ja",
+        "ko",
+        "vi",
+        "id",
+        "th",
+        "ms",
+        "tl",
+        "ar",
+        "hi",
+        "bg",
+        "hr",
+        "cs",
+        "da",
+        "nl",
+        "et",
+        "fi",
+        "el",
+        "hu",
+        "ga",
+        "lv",
+        "lt",
+        "mt",
+        "pl",
+        "pt",
+        "ro",
+        "sk",
+        "sl",
+        "sv"
+      ]
+    },
+    {
+      "capabilities": [
+        "asr",
+        "segment_timestamps"
+      ],
+      "id": "iic/speech_paraformer-large-vad-punc_asr_nat-zh-cn-16k-common-vocab8404-pytorch",
+      "license": "Apache-2.0",
+      "recommended_for": [
+        "chinese_offline_transcription",
+        "long_audio_asr",
+        "accurate_timestamps"
+      ],
+      "size_hint": "220M",
+      "source": "https://www.modelscope.cn/models/iic/speech_paraformer-large-vad-punc_asr_nat-zh-cn-16k-common-vocab8404-pytorch",
+      "status": "validated",
+      "supported_language_count": 1,
+      "supported_language_source": "https://www.modelscope.cn/models/iic/speech_paraformer-large-vad-punc_asr_nat-zh-cn-16k-common-vocab8404-pytorch",
+      "supported_languages": [
+        "zh"
+      ]
+    }
+  ]
+}

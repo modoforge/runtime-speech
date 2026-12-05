@@ -1,0 +1,54 @@
+{
+  "default_model": "Qwen/Qwen3-ASR-0.6B-hf",
+  "features": {
+    "is_realtime": false,
+    "language_input": "optional",
+    "requires_audio_url": false,
+    "requires_chunking": true,
+    "supports_diarization": false,
+    "supports_segment_timestamps": true,
+    "supports_word_timestamps": true
+  },
+  "kind": "asr",
+  "provider": "qwen",
+  "supported_models": [
+    {
+      "capabilities": [
+        "asr",
+        "language_identification",
+        "long_form_transcription",
+        "native_transformers",
+        "cuda_required"
+      ],
+      "id": "Qwen/Qwen3-ASR-0.6B-hf",
+      "license": "Apache-2.0",
+      "recommended_for": [
+        "balanced_accuracy_throughput",
+        "batch_transcription"
+      ],
+      "size_hint": "0.6B",
+      "source": "https://huggingface.co/Qwen/Qwen3-ASR-0.6B-hf",
+      "status": "validated",
+      "supported_language_count": 52
+    },
+    {
+      "capabilities": [
+        "asr",
+        "language_identification",
+        "long_form_transcription",
+        "native_transformers",
+        "cuda_required"
+      ],
+      "id": "Qwen/Qwen3-ASR-1.7B-hf",
+      "license": "Apache-2.0",
+      "recommended_for": [
+        "highest_open_source_quality",
+        "batch_transcription"
+      ],
+      "size_hint": "1.7B",
+      "source": "https://huggingface.co/Qwen/Qwen3-ASR-1.7B-hf",
+      "status": "validated",
+      "supported_language_count": 52
+    }
+  ]
+}

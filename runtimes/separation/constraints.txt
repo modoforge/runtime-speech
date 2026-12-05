@@ -1,0 +1,12 @@
+# Dependency compatibility constraints for the separation runtime.
+#
+# The runtime installs heavy optional providers incrementally. Keep shared
+# transitive dependencies within ranges that are safe across installable
+# provider combinations. pyannote.audio 4.x pulls pyannote-core 6.x, which
+# requires numpy 2.x.
+numpy>=2.0,<2.3
+# audio-separator 0.44.x can otherwise select the Python-3.6-era
+# numba/llvmlite pair through its librosa dependency. Keep the RoFormer
+# provider on the modern pair that supports the runtime Python range.
+numba==0.61.2
+llvmlite==0.44.0

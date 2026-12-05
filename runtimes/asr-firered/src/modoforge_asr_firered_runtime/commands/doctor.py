@@ -1,0 +1,46 @@
+"""``doctor`` subcommand — environment health-check."""
+
+from __future__ import annotations
+
+import argparse
+
+from modoforge_asr_firered_runtime.providers import (
+    get_asr_provider,
+    get_vad_provider,
+)
+from modoforge_asr_firered_runtime.runtime import RUNTIME
+
+
+def check_torch(_args: argparse.Namespace) -> None:
+    print("torch:")
+    try:
+        import torch  # type: ignore
+
+        print(f"  version: {torch.__version__}")
+        cuda_ok = bool(torch.cuda.is_available())
+        print(f"  cuda available: {cuda_ok}")
+        if cuda_ok:
+            print(f"  cuda devices: {torch.cuda.device_count()}")
+            print(f"  cuda name[0]: {torch.cuda.get_device_name(0)}")
+        else:
+            print("  FireRed runtime requires CUDA-enabled PyTorch and an NVIDIA GPU.")
+    except (ImportError, OSError) as exc:
+        print(f"  unavailable ({exc.__class__.__name__})")
+        print("  FireRed runtime requires CUDA-enabled PyTorch and an NVIDIA GPU.")
+
+def check_asr_providers(_args: argparse.Namespace) -> None:
+    print("asr providers:")
+    for name in RUNTIME.provider_names(kind="asr"):
+        ok, message = get_asr_provider(name).health_check()
+        print(f"  {name}: {'OK' if ok else 'MISSING'} ({message})")
+
+def check_vad_providers(_args: argparse.Namespace) -> None:
+    print("vad providers:")
+    for name in RUNTIME.provider_names(kind="vad"):
+        ok, message = get_vad_provider(name).health_check()
+        print(f"  {name}: {'OK' if ok else 'MISSING'} ({message})")
+
+CHECKS = (check_torch, check_asr_providers, check_vad_providers)
+
+
+__all__ = ["CHECKS"]

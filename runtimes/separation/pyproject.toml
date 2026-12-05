@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "modoforge-separation-runtime"
+version = "0.1.0"
+description = "Standalone vocal separation and diarization runtime for ModoForge"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "ModoForge" }]
+dependencies = [
+    "soundfile>=0.12",
+    "numpy>=2.0,<3.0",
+]
+
+[project.optional-dependencies]
+demucs = [
+    "demucs>=4.0.1,<5",
+    "torch>=2.1",
+    "torchaudio>=2.1",
+    "torchcodec>=0.1",
+]
+roformer = [
+    "audio-separator[cpu]>=0.44.3,<0.45",
+    "rotary-embedding-torch>=0.6.1,<0.7.0",
+]
+diarization = [
+    "pyannote.audio>=4.0.7,<5",
+    "torch>=2.8",
+    "torchaudio>=2.8",
+    "torchcodec>=0.7",
+]
+full = [
+    "demucs>=4.0.1,<5",
+    "audio-separator[cpu]>=0.44.3,<0.45",
+    "rotary-embedding-torch>=0.6.1,<0.7.0",
+    "pyannote.audio>=4.0.7,<5",
+    "torch>=2.8",
+    "torchaudio>=2.8",
+    "torchcodec>=0.7",
+]
+
+[project.scripts]
+modoforge-separation-runtime = "modoforge_separation_runtime.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "src/modoforge_separation_runtime",
+    "src/modoforge_runtime_common",
+    "src/modoforge_runtime_protocol",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

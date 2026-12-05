@@ -1,0 +1,23 @@
+{
+  "default_model": "FireRedTeam/FireRedVAD",
+  "kind": "vad",
+  "provider": "firered-vad",
+  "supported_models": [
+    {
+      "capabilities": [
+        "vad",
+        "speech_windows",
+        "cuda_required"
+      ],
+      "id": "FireRedTeam/FireRedVAD",
+      "license": "unknown",
+      "recommended_for": [
+        "speech_activity_detection",
+        "firered_transcription_preprocessing"
+      ],
+      "source": "https://huggingface.co/FireRedTeam/FireRedVAD",
+      "status": "validated",
+      "upstream": "https://github.com/FireRedTeam/FireRedASR2S"
+    }
+  ]
+}

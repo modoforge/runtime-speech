@@ -1,0 +1,39 @@
+{
+  "default_model": "FireRedTeam/FireRedASR2-AED",
+  "features": {
+    "is_realtime": false,
+    "language_input": "unsupported",
+    "requires_audio_url": false,
+    "requires_chunking": false,
+    "supports_diarization": false,
+    "supports_segment_timestamps": true,
+    "supports_word_timestamps": false
+  },
+  "kind": "asr",
+  "provider": "firered-asr",
+  "supported_models": [
+    {
+      "capabilities": [
+        "asr",
+        "word_timestamps",
+        "long_form_transcription",
+        "cuda_required"
+      ],
+      "id": "FireRedTeam/FireRedASR2-AED",
+      "license": "unknown",
+      "recommended_for": [
+        "mandarin_asr",
+        "chinese_dialect_asr",
+        "word_timestamp_transcription"
+      ],
+      "source": "https://huggingface.co/FireRedTeam/FireRedASR2-AED",
+      "status": "validated",
+      "supported_languages": [
+        "zh",
+        "en",
+        "yue"
+      ],
+      "upstream": "https://github.com/FireRedTeam/FireRedASR2S"
+    }
+  ]
+}

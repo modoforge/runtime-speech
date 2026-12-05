@@ -1,0 +1,54 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  common:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify pinned sources and installer copies
+        run: |
+          test "$(git config -f .gitmodules --get submodule.runtime-common.url)" = https://github.com/modoforge/runtime-common.git
+          test "$(git ls-tree HEAD runtime-common | cut -d' ' -f1)" = 160000
+          test "$(git rev-parse HEAD:runtime-common)" = "$(git -C runtime-common rev-parse HEAD)"
+          for runtime in runtimes/*/; do
+            test -x "${runtime}scripts/install-common.sh"
+            for script in "${runtime}"scripts/*.sh; do bash -n "$script"; done
+          done
+          python runtime-common/scripts/sync_packages.py . --check
+  runtime:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runtime: asr, python: '3.12'}
+          - {runtime: asr-firered, python: '3.10'}
+          - {runtime: asr-qwen, python: '3.12'}
+          - {runtime: separation, python: '3.12'}
+          - {runtime: speech-enhancement, python: '3.12'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Build, install and verify runtime
+        working-directory: runtimes/${{ matrix.runtime }}
+        env:
+          MODOFORGE_HOME: ${{ runner.temp }}/modoforge
+        run: |
+          python -m pip install hatchling pytest numpy soundfile langcodes language-data huggingface-hub
+          python -m hatchling build -t wheel -d "$RUNNER_TEMP/wheels"
+          python -m pip install --no-deps "$RUNNER_TEMP"/wheels/*.whl
+          python -I ../../scripts/check_wheel.py .
+          python -m pytest -q tests
