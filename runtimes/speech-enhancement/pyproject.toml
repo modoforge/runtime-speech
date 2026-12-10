@@ -1,6 +1,6 @@
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["uv_build>=0.10,<0.12"]
+build-backend = "uv_build"
 
 [project]
 name = "modoforge-speech-enhancement-runtime"
@@ -10,6 +10,7 @@ requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "ModoForge" }]
 dependencies = [
+    "modoforge-runtime-common==0.1.0",
     "soundfile>=0.12",
     "numpy>=1.24.3,<2.0",
     "clearvoice>=0.1.2,<0.2",
@@ -20,13 +21,9 @@ dependencies = [
 [project.scripts]
 modoforge-speech-enhancement-runtime = "modoforge_speech_enhancement_runtime.cli:main"
 
-[tool.hatch.build.targets.wheel]
-packages = [
-    "src/modoforge_speech_enhancement_runtime",
-    "src/modoforge_runtime_common",
-    "src/modoforge_runtime_protocol",
-]
-
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+
+[tool.uv.sources]
+modoforge-runtime-common = { path = "../../runtime-common" }

@@ -29,15 +29,15 @@ from modoforge_asr_firered_runtime.providers.base import (  # noqa: E402
 )
 
 
-def test_runtime_common_is_vendored_and_used():
-    assert (_RUNTIME_SRC / "modoforge_runtime_common/__init__.py").is_file()
+def test_runtime_common_is_shared_and_used():
+    assert not (_RUNTIME_SRC / "modoforge_runtime_common").exists()
     assert cli.RuntimeCLI is modoforge_runtime_common.RuntimeCLI
 
 
-def test_wheel_and_runtime_use_modular_declarations():
+def test_runtime_uses_modular_declarations():
     pyproject = (_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     package = _RUNTIME_SRC / "modoforge_asr_firered_runtime"
-    assert '"src/modoforge_runtime_common"' in pyproject
+    assert '"modoforge-runtime-common==0.1.0"' in pyproject
     assert 'requires-python = ">=3.10,<3.11"' in pyproject
     assert '"torch==2.1.0"' in pyproject
     assert '"torchaudio==2.1.0"' in pyproject

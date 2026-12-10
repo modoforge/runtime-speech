@@ -5,7 +5,6 @@ from __future__ import annotations
 import io
 import importlib.util
 import json
-import subprocess
 import sys
 import types
 from pathlib import Path
@@ -32,15 +31,14 @@ from modoforge_asr_qwen_runtime.providers.base import (  # noqa: E402
 )
 
 
-def test_runtime_common_is_vendored_and_used_by_asr_qwen():
-    common_path = Path(modoforge_runtime_common.__file__).resolve()
-    assert common_path.is_relative_to(_RUNTIME_SRC / "modoforge_runtime_common")
+def test_runtime_common_is_shared_and_used_by_asr_qwen():
+    assert not (_RUNTIME_SRC / "modoforge_runtime_common").exists()
     assert cli.RuntimeCLI is modoforge_runtime_common.RuntimeCLI
 
 
-def test_asr_qwen_wheel_declares_vendored_runtime_common():
+def test_asr_qwen_declares_shared_runtime_common():
     pyproject = (_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"src/modoforge_runtime_common"' in pyproject
+    assert '"modoforge-runtime-common==0.1.0"' in pyproject
     assert 'requires-python = ">=3.10,<3.14"' in pyproject
     assert '"transformers==5.14.1"' in pyproject
     assert "qwen-asr" not in pyproject
@@ -89,17 +87,6 @@ def test_cli_uses_explicit_runtime_registry():
     assert "register_model_list(model_scan_rules(RUNTIME.models_root))" in source
     assert "register_model_pull(models_pull)" in source
     assert ".add_parser(" not in source
-
-
-def test_sync_runtime_common_check_passes():
-    result = subprocess.run(
-        [sys.executable, str(_ROOT.parents[1] / "runtime-common/scripts/sync_packages.py"), str(_ROOT.parents[1]), "--check"],
-        cwd=_ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr
 
 
 def test_runtime_common_core_does_not_import_server_dependencies():

@@ -1,6 +1,6 @@
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["uv_build>=0.10,<0.12"]
+build-backend = "uv_build"
 
 [project]
 name = "modoforge-asr-firered-runtime"
@@ -10,6 +10,7 @@ requires-python = ">=3.10,<3.11"
 license = { text = "MIT" }
 authors = [{ name = "ModoForge" }]
 dependencies = [
+    "modoforge-runtime-common==0.1.0",
     "torch==2.1.0",
     "torchaudio==2.1.0",
     "transformers==4.51.3",
@@ -32,13 +33,9 @@ dependencies = [
 [project.scripts]
 modoforge-asr-firered-runtime = "modoforge_asr_firered_runtime.cli:main"
 
-[tool.hatch.build.targets.wheel]
-packages = [
-    "src/modoforge_asr_firered_runtime",
-    "src/modoforge_runtime_common",
-    "src/modoforge_runtime_protocol",
-]
-
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+
+[tool.uv.sources]
+modoforge-runtime-common = { path = "../../runtime-common" }

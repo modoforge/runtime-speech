@@ -74,7 +74,7 @@ runtime_install_dependencies() {
   installer_venv_pip install -c "${constraints}" \
     "numba==0.61.2" "llvmlite==0.44.0" || return $?
   for extra in demucs roformer diarization; do
-    installer_venv_pip install -c "${constraints}" "${PACKAGE_ROOT}[${extra}]" \
+    installer_venv_pip install -c "${constraints}" "${RUNTIME_COMMON_ROOT}" "${PACKAGE_ROOT}[${extra}]" \
       "torch==2.8.0" "torchaudio==2.8.0" "torchcodec==0.7.0" || return $?
   done
 }
@@ -83,5 +83,7 @@ runtime_manifest_extra_json() {
   printf '{"extras":"full"}'
 }
 
-source "$(dirname "$0")/install-common.sh"
+RUNTIME_COMMON_ROOT="${MODOFORGE_RUNTIME_COMMON_ROOT:-$(dirname "$0")/../../../runtime-common}"
+RUNTIME_COMMON_ROOT="$(cd "${RUNTIME_COMMON_ROOT}" && pwd)"
+source "${RUNTIME_COMMON_ROOT}/scripts/install.sh"
 installer_main "$@"

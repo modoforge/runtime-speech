@@ -28,9 +28,11 @@ runtime_install_dependencies() {
   installer_venv_pip install \
     --index-url "${MODOFORGE_PYTORCH_INDEX_BASE}/${CUDA_TAG}" \
     "torch==2.8.0" || return $?
-  installer_venv_pip install "${PACKAGE_ROOT}" "torch==2.8.0" || return $?
+  installer_venv_pip install "${RUNTIME_COMMON_ROOT}" "${PACKAGE_ROOT}" "torch==2.8.0" || return $?
   installer_venv_pip check || return $?
 }
 
-source "$(dirname "$0")/install-common.sh"
+RUNTIME_COMMON_ROOT="${MODOFORGE_RUNTIME_COMMON_ROOT:-$(dirname "$0")/../../../runtime-common}"
+RUNTIME_COMMON_ROOT="$(cd "${RUNTIME_COMMON_ROOT}" && pwd)"
+source "${RUNTIME_COMMON_ROOT}/scripts/install.sh"
 installer_main "$@"

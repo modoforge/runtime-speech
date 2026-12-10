@@ -41,16 +41,15 @@ from modoforge_separation_runtime.providers.base import (  # noqa: E402
 from modoforge_separation_runtime.runtime import RUNTIME  # noqa: E402
 
 
-def test_runtime_common_is_vendored_and_used_by_separation():
-    common_path = Path(modoforge_runtime_common.__file__).resolve()
-    assert common_path.is_relative_to(RUNTIME_SRC / "modoforge_runtime_common")
+def test_runtime_common_is_shared_and_used_by_separation():
+    assert not (RUNTIME_SRC / "modoforge_runtime_common").exists()
     assert cli.RuntimeCLI is modoforge_runtime_common.RuntimeCLI
 
 
 def test_runtime_is_assembled_from_modular_declarations():
     package = RUNTIME_SRC / "modoforge_separation_runtime"
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"src/modoforge_runtime_common"' in pyproject
+    assert '"modoforge-runtime-common==0.1.0"' in pyproject
     assert RUNTIME.name == "separation"
     assert RUNTIME.provider_identities() == (
         ("separation", "demucs"),
