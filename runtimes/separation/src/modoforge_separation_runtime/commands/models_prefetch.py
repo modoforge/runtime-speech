@@ -7,7 +7,7 @@ import os
 
 from modoforge_runtime_common.model_download_output import ModelDownloadReporter
 from modoforge_runtime_common.runtime import ProviderIdentity
-from modoforge_separation_runtime.errors import (
+from modoforge_runtime_common.errors import (
     InvalidArgumentError,
     MissingDependencyError,
 )

@@ -35,3 +35,38 @@ markers = ["integration: requires an installed model backend", "slow: runs model
 
 [tool.uv.sources]
 modoforge-runtime-common = { path = "../../runtime-common" }
+
+[tool.modoforge.runtime]
+schema-version = 1
+display-name = "ASR"
+core-dependencies = ["ctc-forced-aligner", "faster-whisper", "funasr", "silero-vad", "torch", "torchaudio"]
+default-python = "3.12"
+profiles = ["cpu", "apple-silicon", "cuda"]
+
+[tool.modoforge.runtime.models]
+download-dirs = ["./faster-whisper", "./_cache/huggingface/hub", "./_cache/modelscope"]
+
+[tool.modoforge.runtime.platforms]
+apple-silicon = ["darwin/arm64"]
+
+[tool.modoforge.runtime.cuda]
+profiles = ["cuda"]
+tags = ["cu126", "cu128", "cu129"]
+default-tag = "cu128"
+
+[tool.modoforge.runtime.pytorch]
+default = ["torch==2.8.0", "torchaudio==2.8.0"]
+
+[tool.modoforge.runtime.apt]
+build = ["build-essential"]
+
+[[tool.modoforge.runtime.images]]
+profile = "cpu"
+platforms = ["linux/amd64"]
+base = "ghcr.io/modoforge/runtime-base:torch2.8.0-py3.10-cpu-ffmpeg6.1.6"
+
+[[tool.modoforge.runtime.images]]
+profile = "cuda"
+cuda-tag = "cu128"
+platforms = ["linux/amd64"]
+base = "ghcr.io/modoforge/runtime-base:torch2.8.0-py3.10-cu128-ffmpeg6.1.6"

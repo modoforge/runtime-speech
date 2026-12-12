@@ -18,7 +18,7 @@ import types
 import pytest
 
 from modoforge_asr_runtime import cli, providers
-from modoforge_asr_runtime.errors import InvalidArgumentError
+from modoforge_runtime_common.errors import InvalidArgumentError
 from modoforge_asr_runtime.providers.base import (
     ASRRuntimeProvider,
     VADRuntimeProvider,
@@ -657,7 +657,8 @@ class TestInspectionCommands:
         with pytest.raises(SystemExit) as exc:
             cli.main(["models", "list", "--validated"])
         assert exc.value.code == 2
-        assert "--kind, --provider" in capsys.readouterr().err
+        error = capsys.readouterr().err.splitlines()[-1]
+        assert "--kind" in error and "--provider" in error
 
         rc = cli.main([
             "models", "list",

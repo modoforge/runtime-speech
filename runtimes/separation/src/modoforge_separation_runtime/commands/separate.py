@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from modoforge_separation_runtime.errors import InvalidArgumentError
+from modoforge_runtime_common.errors import InvalidArgumentError
 from modoforge_separation_runtime.providers import get_separation_provider
 from modoforge_separation_runtime.runtime import RUNTIME
 

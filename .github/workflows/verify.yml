@@ -10,18 +10,7 @@ jobs:
         with:
           submodules: true
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Verify pinned sources and runtime source layout
-        run: |
-          test "$(git config -f .gitmodules --get submodule.runtime-common.url)" = https://github.com/modoforge/runtime-common.git
-          test "$(git ls-tree HEAD runtime-common | cut -d' ' -f1)" = 160000
-          test "$(git rev-parse HEAD:runtime-common)" = "$(git -C runtime-common rev-parse HEAD)"
-          test -z "$(find runtimes -path '*/src/modoforge_runtime_*' -type d -print)"
-          for runtime in runtimes/*/; do
-            for script in "${runtime}"scripts/*.sh; do bash -n "$script"; done
-          done
+      - uses: ./runtime-common/.github/actions/verify-runtime-repo
   runtime:
     runs-on: ubuntu-latest
     strategy:
@@ -41,12 +30,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - name: Install and verify runtime from source
+      - run: python -m pip install pytest numpy soundfile langcodes language-data huggingface-hub
+      - uses: ./runtime-common/.github/actions/verify-runtime-install
+        with:
+          runtime: ${{ matrix.runtime }}
+      - name: Run installed runtime tests
         working-directory: runtimes/${{ matrix.runtime }}
         env:
           MODOFORGE_HOME: ${{ runner.temp }}/modoforge
-        run: |
-          python -m pip install pytest numpy soundfile langcodes language-data huggingface-hub
-          python -m pip install --no-deps ../../runtime-common .
-          python -I ../../scripts/check_install.py .
-          python -m pytest -q tests
+        run: python -m pytest -q tests

@@ -45,7 +45,7 @@ model selection plus separation/diarization controls.
 
 Notes:
 
-- `scripts/install.sh` installs Python dependencies into an isolated runtime
+- `scripts/install/install.sh` installs Python dependencies into an isolated runtime
   venv and creates launchers bound to the shared model asset root.
 - The generated launchers pin `HF_HOME`, `HUGGINGFACE_HUB_CACHE`,
   `TORCH_HOME`, `MODELSCOPE_CACHE`, and `XDG_CACHE_HOME` under
@@ -112,7 +112,7 @@ runtimes/separation/models/
 ## Local install (independent venv)
 
 ```bash
-runtimes/separation/scripts/install.sh cpu
+runtimes/separation/scripts/install/install.sh cpu
 ```
 
 This creates `${MODOFORGE_RUNTIMES_DIR:-${MODOFORGE_HOME:-$HOME/.modoforge}/runtimes}/separation/cpu/.venv`,
@@ -123,7 +123,7 @@ installs the package with the right extras, and writes thin launchers under
 To place one runtime outside the default root, bind it explicitly:
 
 ```bash
-runtimes/separation/scripts/install.sh cuda /data/modoforge-runtimes/separation/cuda
+runtimes/separation/scripts/install/install.sh cuda /data/modoforge-runtimes/separation/cuda
 python -m apps.cli.main runtime use separation --mode local --profile cuda \
   --install-dir /data/modoforge-runtimes/separation/cuda
 ```
@@ -140,7 +140,7 @@ Install ClearVoice from the dedicated speech-enhancement runtime when you need
 the speech cleanup tier:
 
 ```bash
-runtimes/speech-enhancement/scripts/install.sh cpu
+runtimes/speech-enhancement/scripts/install/install.sh cpu
 ```
 
 The installer applies `constraints.txt` on every dependency install. RoFormer's
@@ -155,7 +155,7 @@ reinstall that profile:
 
 ```bash
 python -m apps.cli.main runtime remove separation --profile cuda --force --prune-config
-runtimes/separation/scripts/install.sh cuda
+runtimes/separation/scripts/install/install.sh cuda
 ```
 
 Installed runtime layout highlights:
@@ -230,37 +230,27 @@ Exit codes:
 The Docker images are built from the very same package; they exist
 purely as a packaging form, not as an alternative implementation.
 
-Run these examples from this repository. Set `MODOFORGE_DOCKERFILE` to the full path of
-`build/images/runtime.dockerfile` in your ModoForge application checkout.
+Run the examples from the runtime repository root after initializing the
+`runtime-common` submodule.
 
 ```bash
 # CPU
-docker build -f "$MODOFORGE_DOCKERFILE" \
-  --build-arg RUNTIME_NAME=separation \
-  --build-arg BASE_IMAGE=ghcr.io/modoforge/runtime-base:torch2.8.0-py3.10-cpu-ffmpeg6.1.6 \
-  --build-arg BASE_TAG=torch2.8.0-py3.10-cpu-ffmpeg6.1.6 \
-  --build-arg RUNTIME_PROFILE=cpu \
-  -t modoforge/separation-runtime:cpu runtimes/separation
+python3 runtime-common/scripts/build_runtime_image.py --repo . --runtime separation --profile cpu
 
 docker run --rm \
   -v "$PWD:/work" \
-  modoforge/separation-runtime:cpu \
+  ghcr.io/modoforge/separation-runtime:cpu \
   separate --provider demucs --model htdemucs --device cpu \
     --audio /work/input.wav \
     --output-vocals /work/out/vocals.wav \
     --output-background /work/out/background.wav
 
 # CUDA (host needs nvidia-container-toolkit)
-docker build -f "$MODOFORGE_DOCKERFILE" \
-  --build-arg RUNTIME_NAME=separation \
-  --build-arg BASE_IMAGE=ghcr.io/modoforge/runtime-base:torch2.8.0-py3.10-cu128-ffmpeg6.1.6 \
-  --build-arg BASE_TAG=torch2.8.0-py3.10-cu128-ffmpeg6.1.6 \
-  --build-arg RUNTIME_PROFILE=cuda \
-  -t modoforge/separation-runtime:cuda runtimes/separation
+python3 runtime-common/scripts/build_runtime_image.py --repo . --runtime separation --profile cuda
 
 docker run --rm --gpus all \
   -v "$PWD:/work" \
-  modoforge/separation-runtime:cuda \
+  ghcr.io/modoforge/separation-runtime:cuda \
   separate --provider demucs --model htdemucs --device cuda \
     --audio /work/input.wav \
     --output-vocals /work/out/vocals.wav \

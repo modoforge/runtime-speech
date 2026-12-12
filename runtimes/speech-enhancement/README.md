@@ -10,8 +10,8 @@ audio-separator provider in the separation runtime requires
 ## Local install
 
 ```bash
-runtimes/speech-enhancement/scripts/install.sh cpu
-runtimes/speech-enhancement/scripts/install.sh cuda
+runtimes/speech-enhancement/scripts/install/install.sh cpu
+runtimes/speech-enhancement/scripts/install/install.sh cuda
 ```
 
 The installer creates an isolated venv under:

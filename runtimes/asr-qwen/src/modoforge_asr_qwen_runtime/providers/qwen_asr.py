@@ -7,12 +7,11 @@ from typing import Any
 
 from langcodes import Language
 
-from modoforge_asr_qwen_runtime.errors import (
+from modoforge_runtime_common.errors import (
     InvalidArgumentError,
     MissingDependencyError,
     ProviderExecutionError,
 )
-from modoforge_asr_qwen_runtime.providers.base import ASRRuntimeProvider
 
 
 # Canonical primary subtag → Qwen language name (per Qwen3-ASR README).
@@ -175,7 +174,7 @@ def _pack_segment(index: int, words: list[dict]) -> dict:
     }
 
 
-class QwenGPUASRRuntimeProvider(ASRRuntimeProvider):
+class QwenGPUASRRuntimeProvider:
     name = "qwen"
 
     def transcribe(

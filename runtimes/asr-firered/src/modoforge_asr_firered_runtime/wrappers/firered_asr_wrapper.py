@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from modoforge_asr_firered_runtime.errors import (
+from modoforge_runtime_common.errors import (
     MissingDependencyError,
     ProviderExecutionError,
 )
@@ -170,7 +170,7 @@ def _try_v1(
     except ImportError as exc:
         raise MissingDependencyError(
             "FireRedASR upstream code is not importable. Install the "
-            "asr-firered runtime via runtimes/asr-firered/scripts/install.sh cuda.",
+            "asr-firered runtime via runtimes/asr-firered/scripts/install/install.sh cuda.",
             reason="fireredasr_not_installed",
             hint="ensure fireredasr / fireredasr2s is on PYTHONPATH",
         ) from exc
@@ -232,6 +232,6 @@ def transcribe(
             "FireRedASR2-LLM requires the v2 upstream API "
             "(fireredasr2s.fireredasr2). Update your asr-firered install.",
             reason="fireredasr2_not_installed",
-            hint="re-run runtimes/asr-firered/scripts/install.sh cuda",
+            hint="re-run runtimes/asr-firered/scripts/install/install.sh cuda",
         )
     return _try_v1(model_dir=model_dir, audio=audio, options=opts)

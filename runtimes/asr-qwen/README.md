@@ -95,9 +95,9 @@ The `qwen-aligner` provider supports `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`,
 ## Local install (Linux)
 
 ```bash
-runtimes/asr-qwen/scripts/install.sh cuda                # default cu128
-runtimes/asr-qwen/scripts/install.sh cuda --cuda cu126   # explicit CUDA tag
-runtimes/asr-qwen/scripts/install.sh cuda /opt/runtimes/asr-qwen/cuda --cuda cu129
+runtimes/asr-qwen/scripts/install/install.sh cuda                # default cu128
+runtimes/asr-qwen/scripts/install/install.sh cuda --cuda cu126   # explicit CUDA tag
+runtimes/asr-qwen/scripts/install/install.sh cuda /opt/runtimes/asr-qwen/cuda --cuda cu129
 ```
 
 ## Local install (Windows)

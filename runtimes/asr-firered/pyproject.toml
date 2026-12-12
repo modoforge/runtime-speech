@@ -39,3 +39,30 @@ testpaths = ["tests"]
 
 [tool.uv.sources]
 modoforge-runtime-common = { path = "../../runtime-common" }
+
+[tool.modoforge.runtime]
+schema-version = 1
+display-name = "FireRed ASR"
+core-dependencies = ["huggingface-hub", "soundfile"]
+default-python = "3.10"
+profiles = ["cuda"]
+
+[tool.modoforge.runtime.models]
+download-dirs = ["./", "./_cache/huggingface/hub"]
+
+[tool.modoforge.runtime.platforms]
+cuda = ["linux"]
+
+[tool.modoforge.runtime.cuda]
+profiles = ["cuda"]
+tags = ["cu118"]
+default-tag = "cu118"
+
+[tool.modoforge.runtime.pytorch]
+default = ["torch", "torchaudio"]
+
+[[tool.modoforge.runtime.images]]
+profile = "cuda"
+cuda-tag = "cu118"
+platforms = ["linux/amd64"]
+base = "ghcr.io/modoforge/runtime-base:torch2.1.0-py3.10-cu118"

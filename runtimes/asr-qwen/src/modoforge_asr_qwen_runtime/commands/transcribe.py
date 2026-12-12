@@ -10,7 +10,7 @@ from typing import Any
 
 from modoforge_runtime_common.audit import write_request_audit
 from modoforge_runtime_common.request import assemble_provider_kwargs, build_request_bags
-from modoforge_asr_qwen_runtime.errors import InvalidArgumentError
+from modoforge_runtime_common.errors import InvalidArgumentError
 from modoforge_asr_qwen_runtime.providers import get_asr_provider
 from modoforge_asr_qwen_runtime.runtime import RUNTIME
 

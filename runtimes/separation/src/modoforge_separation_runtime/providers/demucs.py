@@ -9,7 +9,7 @@ import tempfile
 import os
 from pathlib import Path
 
-from modoforge_separation_runtime.errors import (
+from modoforge_runtime_common.errors import (
     MissingDependencyError,
     ProviderExecutionError,
 )

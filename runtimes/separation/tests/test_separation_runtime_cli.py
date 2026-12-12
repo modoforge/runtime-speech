@@ -35,7 +35,6 @@ from modoforge_separation_runtime.commands import models_prefetch  # noqa: E402
 from modoforge_separation_runtime.manifest import PROVIDERS  # noqa: E402
 from modoforge_separation_runtime.param import COMMANDS, PARAMS  # noqa: E402
 from modoforge_separation_runtime.providers.base import (  # noqa: E402
-    DiarizationRuntimeProvider,
     SeparationRuntimeProvider,
 )
 from modoforge_separation_runtime.runtime import RUNTIME  # noqa: E402
@@ -107,7 +106,7 @@ class StubSeparationProvider(SeparationRuntimeProvider):
         return None
 
 
-class StubDiarizationProvider(DiarizationRuntimeProvider):
+class StubDiarizationProvider:
     name = "stub-dia"
     last_call: dict | None = None
     download_calls: list[dict] = []

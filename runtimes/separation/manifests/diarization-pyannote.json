@@ -2,6 +2,9 @@
   "default_model": "pyannote/speaker-diarization-community-1",
   "kind": "diarization",
   "provider": "pyannote",
+  "requires_keys": [
+    "hf_token"
+  ],
   "supported_models": [
     {
       "capabilities": [

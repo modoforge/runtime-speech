@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from modoforge_asr_firered_runtime.errors import (
+from modoforge_runtime_common.errors import (
     MissingDependencyError,
     ProviderExecutionError,
 )
@@ -140,7 +140,7 @@ def _try_legacy(
     except ImportError as exc:
         raise MissingDependencyError(
             "FireRedVAD upstream code is not importable. Install the "
-            "asr-firered runtime via runtimes/asr-firered/scripts/install.sh cuda.",
+            "asr-firered runtime via runtimes/asr-firered/scripts/install/install.sh cuda.",
             reason="fireredvad_not_installed",
             hint="ensure fireredasr2s is on PYTHONPATH",
         ) from exc

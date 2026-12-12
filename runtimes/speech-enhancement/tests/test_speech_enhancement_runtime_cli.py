@@ -17,9 +17,6 @@ if str(RUNTIME_SRC) not in sys.path:
 import modoforge_runtime_common  # noqa: E402
 from modoforge_speech_enhancement_runtime import cli, providers  # noqa: E402
 from modoforge_speech_enhancement_runtime.commands import models_prefetch  # noqa: E402
-from modoforge_speech_enhancement_runtime.providers.base import (  # noqa: E402
-    SpeechEnhancementProvider,
-)
 from modoforge_speech_enhancement_runtime.providers.clearvoice import (  # noqa: E402
     ClearVoiceProvider,
 )
@@ -64,7 +61,7 @@ def test_cli_uses_explicit_runtime_registry():
     assert ".add_parser(" not in source
 
 
-class StubEnhancementProvider(SpeechEnhancementProvider):
+class StubEnhancementProvider:
     name = "stub"
     last_call: dict | None = None
     download_calls: list[dict] = []

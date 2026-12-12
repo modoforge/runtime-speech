@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from modoforge_separation_runtime.errors import InvalidArgumentError
+from modoforge_runtime_common.errors import InvalidArgumentError
 from modoforge_separation_runtime.providers.base import (
-    DiarizationRuntimeProvider,
     SeparationRuntimeProvider,
 )
 from modoforge_separation_runtime.providers.demucs import DemucsProvider
@@ -16,7 +15,7 @@ _SEPARATION_PROVIDERS: dict[str, type[SeparationRuntimeProvider]] = {
     "roformer": RoFormerProvider,
 }
 
-_DIARIZATION_PROVIDERS: dict[str, type[DiarizationRuntimeProvider]] = {
+_DIARIZATION_PROVIDERS: dict[str, type[PyannoteProvider]] = {
     "pyannote": PyannoteProvider,
 }
 
@@ -31,7 +30,7 @@ def get_separation_provider(name: str) -> SeparationRuntimeProvider:
     return cls()
 
 
-def get_diarization_provider(name: str) -> DiarizationRuntimeProvider:
+def get_diarization_provider(name: str) -> PyannoteProvider:
     cls = _DIARIZATION_PROVIDERS.get(name)
     if cls is None:
         raise InvalidArgumentError(

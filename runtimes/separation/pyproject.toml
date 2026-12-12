@@ -12,7 +12,7 @@ authors = [{ name = "ModoForge" }]
 dependencies = [
     "modoforge-runtime-common==0.1.0",
     "soundfile>=0.12",
-    "numpy>=2.0,<3.0",
+    "numpy>=2.0,<2.3",
 ]
 
 [project.optional-dependencies]
@@ -51,3 +51,43 @@ testpaths = ["tests"]
 
 [tool.uv.sources]
 modoforge-runtime-common = { path = "../../runtime-common" }
+
+[tool.modoforge.runtime]
+schema-version = 1
+display-name = "Separation"
+core-dependencies = ["demucs", "audio-separator", "pyannote.audio", "torch", "torchaudio"]
+default-python = "3.12"
+profiles = ["cpu", "apple-silicon", "cuda"]
+constraints = ["numpy>=2.0,<2.3", "numba==0.61.2", "llvmlite==0.44.0"]
+
+[tool.modoforge.runtime.models]
+download-dirs = ["./demucs", "./roformer", "./_cache/huggingface/hub", "./_cache/torch"]
+
+[tool.modoforge.runtime.platforms]
+apple-silicon = ["darwin/arm64"]
+
+[tool.modoforge.runtime.cuda]
+profiles = ["cuda"]
+tags = ["cu126", "cu128", "cu129"]
+default-tag = "cu128"
+
+[tool.modoforge.runtime.extras]
+cpu = ["demucs", "roformer", "diarization"]
+apple-silicon = ["demucs", "roformer", "diarization"]
+cuda = ["demucs", "roformer", "diarization"]
+
+[tool.modoforge.runtime.pytorch]
+default = ["torch==2.8.0", "torchaudio==2.8.0", "torchcodec==0.7.0"]
+
+[[tool.modoforge.runtime.images]]
+profile = "cpu"
+platforms = ["linux/amd64"]
+base = "ghcr.io/modoforge/runtime-base:torch2.8.0-py3.10-cpu-ffmpeg6.1.6"
+extras = ["full"]
+
+[[tool.modoforge.runtime.images]]
+profile = "cuda"
+cuda-tag = "cu128"
+platforms = ["linux/amd64"]
+base = "ghcr.io/modoforge/runtime-base:torch2.8.0-py3.10-cu128-ffmpeg6.1.6"
+extras = ["full"]

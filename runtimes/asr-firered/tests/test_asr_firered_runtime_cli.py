@@ -23,10 +23,6 @@ if str(_RUNTIME_SRC) not in sys.path:
 import modoforge_runtime_common  # noqa: E402
 from modoforge_asr_firered_runtime import cli, providers  # noqa: E402
 from modoforge_asr_firered_runtime.runtime import RUNTIME  # noqa: E402
-from modoforge_asr_firered_runtime.providers.base import (  # noqa: E402
-    ASRRuntimeProvider,
-    VADRuntimeProvider,
-)
 
 
 def test_runtime_common_is_shared_and_used():
@@ -61,7 +57,7 @@ def test_cli_uses_explicit_runtime_registry():
     assert ".add_parser(" not in source
 
 
-class StubASRProvider(ASRRuntimeProvider):
+class StubASRProvider:
     name = "firered-asr"
     last_call: dict | None = None
 
@@ -89,7 +85,7 @@ class StubASRProvider(ASRRuntimeProvider):
         StubASRProvider.last_call = {"download": model}
 
 
-class StubVADProvider(VADRuntimeProvider):
+class StubVADProvider:
     name = "firered-vad"
     last_call: dict | None = None
 

@@ -14,12 +14,11 @@ from typing import Any, Mapping
 
 from langcodes import Language
 
-from modoforge_asr_firered_runtime.errors import (
+from modoforge_runtime_common.errors import (
     InvalidArgumentError,
     MissingDependencyError,
     ProviderExecutionError,
 )
-from modoforge_asr_firered_runtime.providers.base import ASRRuntimeProvider
 from modoforge_asr_firered_runtime.wrappers import firered_asr_wrapper
 
 
@@ -44,7 +43,7 @@ def _check_torch_cuda(device: str) -> bool:
     except ImportError as exc:
         raise MissingDependencyError(
             "torch is not installed; reinstall the asr-firered runtime via "
-            "runtimes/asr-firered/scripts/install.sh cuda",
+            "runtimes/asr-firered/scripts/install/install.sh cuda",
             reason="torch_not_installed",
         ) from exc
 
@@ -124,7 +123,7 @@ def _segments_from_words(
     return segments
 
 
-class FireRedASRRuntimeProvider(ASRRuntimeProvider):
+class FireRedASRRuntimeProvider:
     name = "firered-asr"
 
     def transcribe(

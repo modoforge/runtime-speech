@@ -139,8 +139,8 @@ default — the runtime never injects opinions of its own.
 ## Install
 
 ```bash
-runtimes/asr-firered/scripts/install.sh cuda
-runtimes/asr-firered/scripts/install.sh cuda --cuda cu118
+runtimes/asr-firered/scripts/install/install.sh cuda
+runtimes/asr-firered/scripts/install/install.sh cuda --cuda cu118
 ```
 
 The supported install matrix is Linux, Python 3.10, and `cu118` only.

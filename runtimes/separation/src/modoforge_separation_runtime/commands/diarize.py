@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from modoforge_separation_runtime.errors import InvalidArgumentError
+from modoforge_runtime_common.errors import InvalidArgumentError
 from modoforge_separation_runtime.providers import get_diarization_provider
 from modoforge_separation_runtime.runtime import RUNTIME
 

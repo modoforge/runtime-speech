@@ -25,10 +25,6 @@ for module_name in list(sys.modules):
 import modoforge_runtime_common  # noqa: E402
 from modoforge_asr_qwen_runtime import cli, providers  # noqa: E402
 from modoforge_asr_qwen_runtime.runtime import RUNTIME  # noqa: E402
-from modoforge_asr_qwen_runtime.providers.base import (  # noqa: E402
-    ASRRuntimeProvider,
-    ForcedAlignmentRuntimeProvider,
-)
 
 
 def test_runtime_common_is_shared_and_used_by_asr_qwen():
@@ -109,7 +105,7 @@ def test_runtime_common_core_does_not_import_server_dependencies():
     assert not ({"fastapi", "uvicorn", "pydantic"} & loaded)
 
 
-class StubASRProvider(ASRRuntimeProvider):
+class StubASRProvider:
     name = "qwen"
     last_call: dict | None = None
 
@@ -141,7 +137,7 @@ class StubASRProvider(ASRRuntimeProvider):
         return None
 
 
-class StubAlignerProvider(ForcedAlignmentRuntimeProvider):
+class StubAlignerProvider:
     name = "qwen-aligner"
     version = "stub-1.0"
     last_call: dict | None = None

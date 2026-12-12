@@ -73,6 +73,7 @@ PROVIDERS = (
     {
         "provider": "pyannote",
         "kind": "diarization",
+        "requires_keys": ["hf_token"],
         "default_model": "pyannote/speaker-diarization-community-1",
         "supported_models": (
             {

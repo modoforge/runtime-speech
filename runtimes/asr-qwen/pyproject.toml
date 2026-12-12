@@ -36,3 +36,27 @@ testpaths = ["tests"]
 
 [tool.uv.sources]
 modoforge-runtime-common = { path = "../../runtime-common" }
+
+[tool.modoforge.runtime]
+schema-version = 1
+display-name = "Qwen ASR"
+core-dependencies = ["transformers", "accelerate", "huggingface-hub", "librosa", "soundfile"]
+default-python = "3.12"
+profiles = ["cuda"]
+
+[tool.modoforge.runtime.models]
+download-dirs = ["./", "./_cache/huggingface/hub"]
+
+[tool.modoforge.runtime.cuda]
+profiles = ["cuda"]
+tags = ["cu126", "cu128", "cu129"]
+default-tag = "cu128"
+
+[tool.modoforge.runtime.pytorch]
+default = ["torch==2.8.0"]
+
+[[tool.modoforge.runtime.images]]
+profile = "cuda"
+cuda-tag = "cu128"
+platforms = ["linux/amd64"]
+base = "ghcr.io/modoforge/runtime-base:torch2.8.0-py3.10-cu128"

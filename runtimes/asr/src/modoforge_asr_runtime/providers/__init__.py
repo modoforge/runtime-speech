@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from modoforge_asr_runtime.errors import InvalidArgumentError
+from modoforge_runtime_common.errors import InvalidArgumentError
 from modoforge_asr_runtime.providers.base import (
     ASRRuntimeProvider,
     ForcedAlignmentRuntimeProvider,

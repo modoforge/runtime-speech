@@ -6,7 +6,7 @@ import argparse
 
 from modoforge_runtime_common.manifest_command import add_provider_identity_arguments
 from modoforge_runtime_common.model_download_output import ModelDownloadReporter
-from modoforge_asr_qwen_runtime.errors import InvalidArgumentError
+from modoforge_runtime_common.errors import InvalidArgumentError
 from modoforge_asr_qwen_runtime.providers import (
     get_alignment_provider,
     get_asr_provider,

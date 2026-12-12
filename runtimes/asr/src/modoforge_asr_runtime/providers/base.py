@@ -6,7 +6,10 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 
-from modoforge_asr_runtime.errors import InvalidArgumentError
+from modoforge_runtime_common.alignment import (
+    build_alignment_response,
+    parse_alignment_request,
+)
 
 
 class ASRRuntimeProvider(ABC):
@@ -103,28 +106,7 @@ class ForcedAlignmentRuntimeProvider(ABC):
 
     @staticmethod
     def _parse_request(input_payload: dict[str, Any]) -> list[dict]:
-        if not isinstance(input_payload, dict):
-            raise InvalidArgumentError("alignment input must be an object")
-        segments = input_payload.get("segments")
-        if not isinstance(segments, list):
-            raise InvalidArgumentError("alignment input must contain a segments array")
-        output: list[dict] = []
-        for index, value in enumerate(segments):
-            if not isinstance(value, dict):
-                raise InvalidArgumentError(f"alignment segment {index} must be an object")
-            try:
-                output.append({
-                    "index": int(value["index"]),
-                    "start": float(value["start"]),
-                    "end": float(value["end"]),
-                    "text": str(value["text"]),
-                    "speaker_id": str(value.get("speaker_id", "UNKNOWN")),
-                })
-            except (KeyError, TypeError, ValueError) as exc:
-                raise InvalidArgumentError(
-                    f"alignment segment {index} must contain index/start/end/text"
-                ) from exc
-        return output
+        return parse_alignment_request(input_payload)
 
     @staticmethod
     def _build_response(
@@ -132,4 +114,4 @@ class ForcedAlignmentRuntimeProvider(ABC):
         granularity: str,
         segments: list[dict],
     ) -> dict[str, Any]:
-        return {"granularity": granularity, "segments": list(segments)}
+        return build_alignment_response(granularity=granularity, segments=segments)

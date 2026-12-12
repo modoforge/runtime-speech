@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-from modoforge_speech_enhancement_runtime.errors import InvalidArgumentError
-from modoforge_speech_enhancement_runtime.providers.base import SpeechEnhancementProvider
+from modoforge_runtime_common.errors import InvalidArgumentError
 from modoforge_speech_enhancement_runtime.providers.clearvoice import ClearVoiceProvider
 
-_PROVIDERS: dict[str, type[SpeechEnhancementProvider]] = {
+_PROVIDERS: dict[str, type[ClearVoiceProvider]] = {
     "clearvoice": ClearVoiceProvider,
 }
 
 
-def get_provider(name: str) -> SpeechEnhancementProvider:
+def get_provider(name: str) -> ClearVoiceProvider:
     cls = _PROVIDERS.get(name)
     if cls is None:
         raise InvalidArgumentError(

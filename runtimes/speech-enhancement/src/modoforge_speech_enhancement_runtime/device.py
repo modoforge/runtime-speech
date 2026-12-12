@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from modoforge_runtime_common.device import device_family, torch_devices
-from modoforge_speech_enhancement_runtime.errors import InvalidArgumentError
+from modoforge_runtime_common.errors import InvalidArgumentError
 
 
 SUPPORTED_DEVICES = frozenset({"cpu", "cuda", "mps"})

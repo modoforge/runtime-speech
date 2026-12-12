@@ -16,7 +16,7 @@ from typing import Any
 
 from langcodes import Language
 
-from modoforge_asr_runtime.errors import (
+from modoforge_runtime_common.errors import (
     MissingDependencyError,
     ProviderExecutionError,
 )

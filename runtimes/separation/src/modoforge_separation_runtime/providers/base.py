@@ -28,29 +28,3 @@ class SeparationRuntimeProvider(ABC):
     @abstractmethod
     def download_model(self, *, model: str, device: str) -> None:
         ...
-
-
-class DiarizationRuntimeProvider(ABC):
-    name: str
-
-    @abstractmethod
-    def diarize(
-        self,
-        *,
-        audio: Path,
-        model: str,
-        device: str,
-        hf_token: str | None,
-        num_speakers: int | None,
-        min_speakers: int | None,
-        max_speakers: int | None,
-    ) -> str:
-        ...
-
-    @abstractmethod
-    def health_check(self) -> tuple[bool, str]:
-        ...
-
-    @abstractmethod
-    def download_model(self, *, model: str, device: str, hf_token: str | None) -> None:
-        ...

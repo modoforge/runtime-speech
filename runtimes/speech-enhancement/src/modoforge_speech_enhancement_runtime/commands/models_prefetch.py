@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 
 from modoforge_runtime_common.model_download_output import ModelDownloadReporter
-from modoforge_speech_enhancement_runtime.errors import InvalidArgumentError
+from modoforge_runtime_common.errors import InvalidArgumentError
 from modoforge_speech_enhancement_runtime.providers import get_provider
 from modoforge_speech_enhancement_runtime.runtime import RUNTIME
 

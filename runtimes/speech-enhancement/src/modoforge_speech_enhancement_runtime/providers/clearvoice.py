@@ -10,18 +10,17 @@ from pathlib import Path
 from modoforge_speech_enhancement_runtime._clearvoice_checkpoints import (
     checkpoint_complete,
 )
-from modoforge_speech_enhancement_runtime.errors import (
+from modoforge_runtime_common.errors import (
     MissingDependencyError,
     ProviderExecutionError,
 )
-from modoforge_speech_enhancement_runtime.providers.base import SpeechEnhancementProvider
 from modoforge_speech_enhancement_runtime.runtime import (
     clearvoice_checkpoint_dir,
     clearvoice_root,
 )
 
 
-class ClearVoiceProvider(SpeechEnhancementProvider):
+class ClearVoiceProvider:
     name = "clearvoice"
 
     def enhance(

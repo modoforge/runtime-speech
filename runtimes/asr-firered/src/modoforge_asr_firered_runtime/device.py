@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from modoforge_runtime_common.device import device_family, torch_devices
-from modoforge_asr_firered_runtime.errors import InvalidArgumentError
+from modoforge_runtime_common.errors import InvalidArgumentError
 
 
 SUPPORTED_DEVICES = frozenset({"cuda"})

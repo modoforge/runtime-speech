@@ -7,13 +7,14 @@ from typing import Any
 
 from langcodes import Language
 
-from modoforge_asr_qwen_runtime.errors import (
+from modoforge_runtime_common.alignment import (
+    build_alignment_response,
+    parse_alignment_request,
+)
+from modoforge_runtime_common.errors import (
     InvalidArgumentError,
     MissingDependencyError,
     ProviderExecutionError,
-)
-from modoforge_asr_qwen_runtime.providers.base import (
-    ForcedAlignmentRuntimeProvider,
 )
 from modoforge_asr_qwen_runtime.providers.qwen_asr import (
     _check_transformers,
@@ -51,7 +52,7 @@ def _aligner_language(language: str) -> str:
     return name
 
 
-class QwenGPUForcedAlignmentRuntimeProvider(ForcedAlignmentRuntimeProvider):
+class QwenGPUForcedAlignmentRuntimeProvider:
     name = "qwen-aligner"
     version = PROVIDER_VERSION
 
@@ -78,10 +79,10 @@ class QwenGPUForcedAlignmentRuntimeProvider(ForcedAlignmentRuntimeProvider):
         _check_transformers()
         device = _require_cuda(device)
 
-        segments = self._parse_request(input_payload)
+        segments = parse_alignment_request(input_payload)
 
         if not segments:
-            return self._build_response(
+            return build_alignment_response(
                 granularity=self.preferred_granularity, segments=[],
             )
 
@@ -158,7 +159,7 @@ class QwenGPUForcedAlignmentRuntimeProvider(ForcedAlignmentRuntimeProvider):
                     seg, status="failed", reason="no_alignable_text",
                 ))
 
-        return self._build_response(
+        return build_alignment_response(
             granularity=self.preferred_granularity, segments=out,
         )
 

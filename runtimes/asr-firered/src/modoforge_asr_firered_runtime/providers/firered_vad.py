@@ -10,11 +10,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Mapping
 
-from modoforge_asr_firered_runtime.errors import (
+from modoforge_runtime_common.errors import (
     MissingDependencyError,
     ProviderExecutionError,
 )
-from modoforge_asr_firered_runtime.providers.base import VADRuntimeProvider
 from modoforge_asr_firered_runtime.providers.firered_asr import (
     _check_torch_cuda,
     _resolve_model_dir,
@@ -22,7 +21,7 @@ from modoforge_asr_firered_runtime.providers.firered_asr import (
 from modoforge_asr_firered_runtime.wrappers import firered_vad_wrapper
 
 
-class FireRedVADRuntimeProvider(VADRuntimeProvider):
+class FireRedVADRuntimeProvider:
     name = "firered-vad"
 
     def detect(

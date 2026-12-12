@@ -2,11 +2,7 @@
 
 from __future__ import annotations
 
-from modoforge_asr_firered_runtime.errors import InvalidArgumentError
-from modoforge_asr_firered_runtime.providers.base import (
-    ASRRuntimeProvider,
-    VADRuntimeProvider,
-)
+from modoforge_runtime_common.errors import InvalidArgumentError
 from modoforge_asr_firered_runtime.providers.firered_asr import (
     FireRedASRRuntimeProvider,
 )
@@ -15,11 +11,11 @@ from modoforge_asr_firered_runtime.providers.firered_vad import (
 )
 
 
-_ASR_PROVIDERS: dict[str, type[ASRRuntimeProvider]] = {
+_ASR_PROVIDERS: dict[str, type[FireRedASRRuntimeProvider]] = {
     "firered-asr": FireRedASRRuntimeProvider,
 }
 
-_VAD_PROVIDERS: dict[str, type[VADRuntimeProvider]] = {
+_VAD_PROVIDERS: dict[str, type[FireRedVADRuntimeProvider]] = {
     "firered-vad": FireRedVADRuntimeProvider,
 }
 
@@ -32,7 +28,7 @@ __all__ = [
 ]
 
 
-def get_asr_provider(name: str) -> ASRRuntimeProvider:
+def get_asr_provider(name: str) -> FireRedASRRuntimeProvider:
     cls = _ASR_PROVIDERS.get(name)
     if cls is None:
         raise InvalidArgumentError(
@@ -42,7 +38,7 @@ def get_asr_provider(name: str) -> ASRRuntimeProvider:
     return cls()
 
 
-def get_vad_provider(name: str) -> VADRuntimeProvider:
+def get_vad_provider(name: str) -> FireRedVADRuntimeProvider:
     cls = _VAD_PROVIDERS.get(name)
     if cls is None:
         raise InvalidArgumentError(

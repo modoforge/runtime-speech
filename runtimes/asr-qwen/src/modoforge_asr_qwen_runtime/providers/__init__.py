@@ -2,11 +2,7 @@
 
 from __future__ import annotations
 
-from modoforge_asr_qwen_runtime.errors import InvalidArgumentError
-from modoforge_asr_qwen_runtime.providers.base import (
-    ASRRuntimeProvider,
-    ForcedAlignmentRuntimeProvider,
-)
+from modoforge_runtime_common.errors import InvalidArgumentError
 from modoforge_asr_qwen_runtime.providers.qwen_aligner import (
     QwenGPUForcedAlignmentRuntimeProvider,
 )
@@ -14,11 +10,11 @@ from modoforge_asr_qwen_runtime.providers.qwen_asr import (
     QwenGPUASRRuntimeProvider,
 )
 
-_ASR_PROVIDERS: dict[str, type[ASRRuntimeProvider]] = {
+_ASR_PROVIDERS: dict[str, type[QwenGPUASRRuntimeProvider]] = {
     "qwen": QwenGPUASRRuntimeProvider,
 }
 
-_ALIGNMENT_PROVIDERS: dict[str, type[ForcedAlignmentRuntimeProvider]] = {
+_ALIGNMENT_PROVIDERS: dict[str, type[QwenGPUForcedAlignmentRuntimeProvider]] = {
     "qwen-aligner": QwenGPUForcedAlignmentRuntimeProvider,
 }
 
@@ -31,7 +27,7 @@ __all__ = [
 ]
 
 
-def get_asr_provider(name: str) -> ASRRuntimeProvider:
+def get_asr_provider(name: str) -> QwenGPUASRRuntimeProvider:
     cls = _ASR_PROVIDERS.get(name)
     if cls is None:
         raise InvalidArgumentError(
@@ -41,7 +37,7 @@ def get_asr_provider(name: str) -> ASRRuntimeProvider:
     return cls()
 
 
-def get_alignment_provider(name: str) -> ForcedAlignmentRuntimeProvider:
+def get_alignment_provider(name: str) -> QwenGPUForcedAlignmentRuntimeProvider:
     cls = _ALIGNMENT_PROVIDERS.get(name)
     if cls is None:
         raise InvalidArgumentError(

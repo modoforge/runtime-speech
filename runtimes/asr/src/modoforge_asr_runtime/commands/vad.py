@@ -6,7 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
-from modoforge_asr_runtime.errors import InvalidArgumentError
+from modoforge_runtime_common.errors import InvalidArgumentError
 from modoforge_asr_runtime.providers import get_vad_provider
 from modoforge_asr_runtime.runtime import RUNTIME
 

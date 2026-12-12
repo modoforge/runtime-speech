@@ -5,14 +5,13 @@ from __future__ import annotations
 import io
 from pathlib import Path
 
-from modoforge_separation_runtime.errors import (
+from modoforge_runtime_common.errors import (
     MissingDependencyError,
     ProviderExecutionError,
 )
-from modoforge_separation_runtime.providers.base import DiarizationRuntimeProvider
 
 
-class PyannoteProvider(DiarizationRuntimeProvider):
+class PyannoteProvider:
     name = "pyannote"
 
     def diarize(
