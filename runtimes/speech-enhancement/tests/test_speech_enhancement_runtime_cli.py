@@ -9,18 +9,16 @@ from pathlib import Path
 
 import pytest
 
-_ROOT = Path(__file__).resolve().parents[1]
-RUNTIME_SRC = _ROOT / "src"
-if str(RUNTIME_SRC) not in sys.path:
-    sys.path.insert(0, str(RUNTIME_SRC))
-
-import modoforge_runtime_common  # noqa: E402
-from modoforge_speech_enhancement_runtime import cli, providers  # noqa: E402
-from modoforge_speech_enhancement_runtime.commands import models_prefetch  # noqa: E402
-from modoforge_speech_enhancement_runtime.providers.clearvoice import (  # noqa: E402
+import modoforge_runtime_common
+from modoforge_speech_enhancement_runtime import cli, providers
+from modoforge_speech_enhancement_runtime.commands import models_prefetch
+from modoforge_speech_enhancement_runtime.providers.clearvoice import (
     ClearVoiceProvider,
 )
-from modoforge_speech_enhancement_runtime.runtime import RUNTIME  # noqa: E402
+from modoforge_speech_enhancement_runtime.runtime import RUNTIME
+
+_ROOT = Path(__file__).resolve().parents[1]
+RUNTIME_SRC = _ROOT / "src"
 
 
 @pytest.fixture

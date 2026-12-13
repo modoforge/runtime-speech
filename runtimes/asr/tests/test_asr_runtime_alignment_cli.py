@@ -15,13 +15,8 @@ from pathlib import Path
 
 import pytest
 
-# Ensure the runtime wheel src is importable under tests.
-_RUNTIME_SRC = Path(__file__).resolve().parents[1] / "src"
-if str(_RUNTIME_SRC) not in sys.path:
-    sys.path.insert(0, str(_RUNTIME_SRC))
-
-from modoforge_asr_runtime import cli, providers  # noqa: E402
-from modoforge_asr_runtime.providers.base import (  # noqa: E402
+from modoforge_asr_runtime import cli, providers
+from modoforge_asr_runtime.providers.base import (
     ForcedAlignmentRuntimeProvider,
 )
 

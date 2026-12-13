@@ -7,6 +7,7 @@ from typing import Any
 
 from langcodes import Language
 
+from modoforge_runtime_common.device import check_torch_cuda
 from modoforge_runtime_common.errors import (
     InvalidArgumentError,
     MissingDependencyError,
@@ -40,7 +41,7 @@ def _check_transformers() -> None:
         raise MissingDependencyError(
             "Transformers with native Qwen3-ASR support is not installed; "
             "reinstall the asr-qwen runtime via "
-            "runtimes/asr-qwen/scripts/install.{sh,ps1}",
+            "runtimes/asr-qwen/scripts/install/install.sh cuda",
             reason="transformers_qwen3_asr_not_installed",
             hint="pip install 'transformers>=5.13.0' accelerate torch torchaudio",
         ) from exc
@@ -294,19 +295,20 @@ class QwenGPUASRRuntimeProvider:
             )
         return payload
 
-    def health_check(self) -> tuple[bool, str]:
+    def health_check(self, *, environment_only: bool = False) -> tuple[bool, str]:
         try:
             _check_transformers()
         except MissingDependencyError as exc:
             return False, str(exc)
         try:
             import torch  # type: ignore
-
-            if not torch.cuda.is_available():
-                return False, "CUDA-enabled PyTorch is required"
         except ImportError:
             return False, "torch is not installed"
-        return True, "native Transformers Qwen3-ASR available"
+        cuda_ok, cuda_detail = check_torch_cuda(torch, environment_only=environment_only)
+        if not cuda_ok:
+            return False, cuda_detail or "CUDA-enabled PyTorch is required"
+        suffix = f" ({cuda_detail})" if cuda_detail else ""
+        return True, f"native Transformers Qwen3-ASR available{suffix}"
 
     def download_model(self, *, model: str) -> None:
         _check_transformers()

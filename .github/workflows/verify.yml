@@ -6,7 +6,7 @@ jobs:
   common:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
           persist-credentials: false
@@ -23,11 +23,11 @@ jobs:
           - {runtime: separation, python: '3.12'}
           - {runtime: speech-enhancement, python: '3.12'}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install pytest numpy soundfile langcodes language-data huggingface-hub
@@ -38,4 +38,4 @@ jobs:
         working-directory: runtimes/${{ matrix.runtime }}
         env:
           MODOFORGE_HOME: ${{ runner.temp }}/modoforge
-        run: python -m pytest -q tests
+        run: python -I -m pytest -q -o pythonpath= tests

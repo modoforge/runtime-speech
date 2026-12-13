@@ -11,20 +11,12 @@ from pathlib import Path
 
 import pytest
 
-_RUNTIME_SRC = Path(__file__).resolve().parents[1] / "src"
-_ROOT = Path(__file__).resolve().parents[1]
-if str(_RUNTIME_SRC) not in sys.path:
-    sys.path.insert(0, str(_RUNTIME_SRC))
-else:
-    sys.path.remove(str(_RUNTIME_SRC))
-    sys.path.insert(0, str(_RUNTIME_SRC))
-for module_name in list(sys.modules):
-    if module_name == "modoforge_runtime_common" or module_name.startswith("modoforge_runtime_common."):
-        sys.modules.pop(module_name, None)
+import modoforge_runtime_common
+from modoforge_asr_qwen_runtime import cli, providers
+from modoforge_asr_qwen_runtime.runtime import RUNTIME
 
-import modoforge_runtime_common  # noqa: E402
-from modoforge_asr_qwen_runtime import cli, providers  # noqa: E402
-from modoforge_asr_qwen_runtime.runtime import RUNTIME  # noqa: E402
+_ROOT = Path(__file__).resolve().parents[1]
+_RUNTIME_SRC = _ROOT / "src"
 
 
 def test_runtime_common_is_shared_and_used_by_asr_qwen():
@@ -130,7 +122,7 @@ class StubASRProvider:
             ],
         }
 
-    def health_check(self):
+    def health_check(self, *, environment_only: bool = False):
         return True, "stub asr"
 
     def download_model(self, *, model):
@@ -172,7 +164,7 @@ class StubAlignerProvider:
             "segments": refined,
         }
 
-    def health_check(self):
+    def health_check(self, *, environment_only: bool = False):
         return True, "stub aligner"
 
     def download_model(self, *, model):
@@ -713,3 +705,34 @@ class TestQwenTimestampParsing:
         segs = _segments_from_words([], fallback_text="hi. bye.")
         assert [s["text"] for s in segs] == ["hi. bye."]
         assert all(s["start"] == 0.0 and s["end"] == 0.0 for s in segs)
+
+
+def test_qwen_provider_health_check_environment_only_without_gpu(monkeypatch):
+    from modoforge_asr_qwen_runtime.providers import qwen_aligner, qwen_asr
+
+    monkeypatch.setattr(qwen_asr, "_check_transformers", lambda: None)
+    monkeypatch.setattr(qwen_aligner, "_check_transformers", lambda: None)
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
+        __version__="2.8.0+cu128",
+        cuda=types.SimpleNamespace(is_available=lambda: False),
+        version=types.SimpleNamespace(cuda="12.8"),
+    ))
+
+    asr = qwen_asr.QwenGPUASRRuntimeProvider()
+    aligner = qwen_aligner.QwenGPUForcedAlignmentRuntimeProvider()
+    assert asr.health_check() == (False, "CUDA is not available")
+    assert aligner.health_check() == (False, "CUDA is not available")
+    assert asr.health_check(environment_only=True) == (
+        True, "native Transformers Qwen3-ASR available (CUDA 12.8 build; no GPU detected)",
+    )
+    assert aligner.health_check(environment_only=True) == (
+        True, "qwen forced aligner available (CUDA 12.8 build; no GPU detected)",
+    )
+
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
+        __version__="2.8.0",
+        cuda=types.SimpleNamespace(is_available=lambda: False),
+        version=types.SimpleNamespace(cuda=None),
+    ))
+    assert asr.health_check(environment_only=True) == (False, "CUDA-enabled PyTorch is required")
+    assert aligner.health_check(environment_only=True) == (False, "CUDA-enabled PyTorch is required")

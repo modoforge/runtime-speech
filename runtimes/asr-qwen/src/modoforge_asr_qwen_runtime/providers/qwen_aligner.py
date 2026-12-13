@@ -11,6 +11,7 @@ from modoforge_runtime_common.alignment import (
     build_alignment_response,
     parse_alignment_request,
 )
+from modoforge_runtime_common.device import check_torch_cuda
 from modoforge_runtime_common.errors import (
     InvalidArgumentError,
     MissingDependencyError,
@@ -163,19 +164,20 @@ class QwenGPUForcedAlignmentRuntimeProvider:
             granularity=self.preferred_granularity, segments=out,
         )
 
-    def health_check(self) -> tuple[bool, str]:
+    def health_check(self, *, environment_only: bool = False) -> tuple[bool, str]:
         try:
             _check_transformers()
         except MissingDependencyError as exc:
             return False, str(exc)
         try:
             import torch  # type: ignore
-
-            if not torch.cuda.is_available():
-                return False, "CUDA-enabled PyTorch is required"
         except ImportError:
             return False, "torch is not installed"
-        return True, "qwen forced aligner available"
+        cuda_ok, cuda_detail = check_torch_cuda(torch, environment_only=environment_only)
+        if not cuda_ok:
+            return False, cuda_detail or "CUDA-enabled PyTorch is required"
+        suffix = f" ({cuda_detail})" if cuda_detail else ""
+        return True, f"qwen forced aligner available{suffix}"
 
     def download_model(self, *, model: str) -> None:
         _check_transformers()

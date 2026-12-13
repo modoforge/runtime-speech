@@ -92,20 +92,12 @@ The `qwen-aligner` provider supports `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`,
 `pt`, `ru`, `yue`, and `zh`. It preserves input text and accepts
 `--batch-size` and `--compute-type`.
 
-## Local install (Linux)
+## Local install
 
 ```bash
 runtimes/asr-qwen/scripts/install/install.sh cuda                # default cu128
 runtimes/asr-qwen/scripts/install/install.sh cuda --cuda cu126   # explicit CUDA tag
 runtimes/asr-qwen/scripts/install/install.sh cuda /opt/runtimes/asr-qwen/cuda --cuda cu129
-```
-
-## Local install (Windows)
-
-```powershell
-.\runtimes\asr-qwen\scripts\install.ps1
-.\runtimes\asr-qwen\scripts\install.ps1 -Cuda cu128
-.\runtimes\asr-qwen\scripts\install.ps1 -Cuda cu129 -InstallDir D:\modoforge-runtimes\asr-qwen\cuda
 ```
 
 Supported CUDA tags are `cu126`, `cu128`, and `cu129`, exactly matching the
@@ -119,7 +111,7 @@ Upstream references:
 - <https://github.com/QwenLM/Qwen3-ASR#quickstart>
 - <https://pytorch.org/get-started/previous-versions/>
 
-Both installers create:
+The installer creates:
 
 - `<install_dir>/.venv` — isolated CUDA torch + Transformers install
 - `<install_dir>/bin/` — wrappers (`transcribe`, `align`, `doctor`,

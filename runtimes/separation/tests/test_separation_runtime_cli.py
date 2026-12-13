@@ -17,27 +17,19 @@ from pathlib import Path
 
 import pytest
 
-RUNTIME_SRC = Path(__file__).resolve().parents[1] / "src"
-ROOT = Path(__file__).resolve().parents[1]
-if str(RUNTIME_SRC) not in sys.path:
-    sys.path.insert(0, str(RUNTIME_SRC))
-else:
-    sys.path.remove(str(RUNTIME_SRC))
-    sys.path.insert(0, str(RUNTIME_SRC))
-for module_name in list(sys.modules):
-    if module_name == "modoforge_runtime_common" or module_name.startswith("modoforge_runtime_common."):
-        sys.modules.pop(module_name, None)
-
-import modoforge_runtime_common  # noqa: E402
-from modoforge_runtime_common.runtime import create_runtime  # noqa: E402
-from modoforge_separation_runtime import cli, providers  # noqa: E402
-from modoforge_separation_runtime.commands import models_prefetch  # noqa: E402
-from modoforge_separation_runtime.manifest import PROVIDERS  # noqa: E402
-from modoforge_separation_runtime.param import COMMANDS, PARAMS  # noqa: E402
-from modoforge_separation_runtime.providers.base import (  # noqa: E402
+import modoforge_runtime_common
+from modoforge_runtime_common.runtime import create_runtime
+from modoforge_separation_runtime import cli, providers
+from modoforge_separation_runtime.commands import models_prefetch
+from modoforge_separation_runtime.manifest import PROVIDERS
+from modoforge_separation_runtime.param import COMMANDS, PARAMS
+from modoforge_separation_runtime.providers.base import (
     SeparationRuntimeProvider,
 )
-from modoforge_separation_runtime.runtime import RUNTIME  # noqa: E402
+from modoforge_separation_runtime.runtime import RUNTIME
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNTIME_SRC = ROOT / "src"
 
 
 def test_runtime_common_is_shared_and_used_by_separation():

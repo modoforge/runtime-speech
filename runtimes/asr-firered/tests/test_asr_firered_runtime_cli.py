@@ -14,15 +14,12 @@ from pathlib import Path
 
 import pytest
 
+import modoforge_runtime_common
+from modoforge_asr_firered_runtime import cli, providers
+from modoforge_asr_firered_runtime.runtime import RUNTIME
 
-_RUNTIME_SRC = Path(__file__).resolve().parents[1] / "src"
 _ROOT = Path(__file__).resolve().parents[1]
-if str(_RUNTIME_SRC) not in sys.path:
-    sys.path.insert(0, str(_RUNTIME_SRC))
-
-import modoforge_runtime_common  # noqa: E402
-from modoforge_asr_firered_runtime import cli, providers  # noqa: E402
-from modoforge_asr_firered_runtime.runtime import RUNTIME  # noqa: E402
+_RUNTIME_SRC = _ROOT / "src"
 
 
 def test_runtime_common_is_shared_and_used():
@@ -78,7 +75,7 @@ class StubASRProvider:
             ],
         }
 
-    def health_check(self):
+    def health_check(self, *, environment_only: bool = False):
         return True, "stub asr"
 
     def download_model(self, *, model):
@@ -100,7 +97,7 @@ class StubVADProvider:
             "speech_windows": [[0.0, 1.5], [2.0, 3.4]],
         }
 
-    def health_check(self):
+    def health_check(self, *, environment_only: bool = False):
         return True, "stub vad"
 
     def download_model(self, *, model):
@@ -394,6 +391,38 @@ class TestDoctorCli:
         assert "modoforge-asr-firered-runtime" in out
         assert "firered-asr" in out
         assert "firered-vad" in out
+
+    def test_provider_health_check_environment_only_without_gpu(self, monkeypatch):
+        from modoforge_asr_firered_runtime.providers.firered_asr import FireRedASRRuntimeProvider
+        from modoforge_asr_firered_runtime.providers.firered_vad import FireRedVADRuntimeProvider
+
+        monkeypatch.setitem(sys.modules, "fireredasr2s", types.ModuleType("fireredasr2s"))
+        monkeypatch.setitem(sys.modules, "fireredasr2s.fireredasr2", types.ModuleType("fireredasr2s.fireredasr2"))
+        monkeypatch.setitem(sys.modules, "fireredasr2s.fireredvad", types.ModuleType("fireredasr2s.fireredvad"))
+        monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
+            __version__="2.1.0+cu118",
+            cuda=types.SimpleNamespace(is_available=lambda: False),
+            version=types.SimpleNamespace(cuda="11.8"),
+        ))
+
+        asr = FireRedASRRuntimeProvider()
+        vad = FireRedVADRuntimeProvider()
+        assert asr.health_check() == (False, "CUDA is not available")
+        assert vad.health_check() == (False, "CUDA is not available")
+        assert asr.health_check(environment_only=True) == (
+            True, "fireredasr2 (v2) available (CUDA 11.8 build; no GPU detected)",
+        )
+        assert vad.health_check(environment_only=True) == (
+            True, "fireredvad (v2) available (CUDA 11.8 build; no GPU detected)",
+        )
+
+        monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
+            __version__="2.1.0",
+            cuda=types.SimpleNamespace(is_available=lambda: False),
+            version=types.SimpleNamespace(cuda=None),
+        ))
+        assert asr.health_check(environment_only=True) == (False, "CUDA-enabled PyTorch is required")
+        assert vad.health_check(environment_only=True) == (False, "CUDA-enabled PyTorch is required")
 
 
 class TestErrorEnvelope:

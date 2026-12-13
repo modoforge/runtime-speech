@@ -14,6 +14,7 @@ from typing import Any, Mapping
 
 from langcodes import Language
 
+from modoforge_runtime_common.device import check_torch_cuda
 from modoforge_runtime_common.errors import (
     InvalidArgumentError,
     MissingDependencyError,
@@ -187,22 +188,23 @@ class FireRedASRRuntimeProvider:
         }
         return payload
 
-    def health_check(self) -> tuple[bool, str]:
+    def health_check(self, *, environment_only: bool = False) -> tuple[bool, str]:
         try:
             import torch  # type: ignore
-
-            if not torch.cuda.is_available():
-                return False, "CUDA-enabled PyTorch is required"
         except ImportError:
             return False, "torch is not installed"
+        cuda_ok, cuda_detail = check_torch_cuda(torch, environment_only=environment_only)
+        if not cuda_ok:
+            return False, cuda_detail or "CUDA-enabled PyTorch is required"
+        suffix = f" ({cuda_detail})" if cuda_detail else ""
         try:
             import fireredasr2s.fireredasr2  # noqa: F401  # type: ignore
-            return True, "fireredasr2 (v2) available"
+            return True, f"fireredasr2 (v2) available{suffix}"
         except ImportError:
             pass
         try:
             import fireredasr.models.fireredasr  # noqa: F401  # type: ignore
-            return True, "fireredasr (v1) available; fireredasr2 missing"
+            return True, f"fireredasr (v1) available; fireredasr2 missing{suffix}"
         except ImportError:
             return False, "fireredasr / fireredasr2 upstream code is not importable"
 

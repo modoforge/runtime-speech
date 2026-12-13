@@ -29,17 +29,17 @@ def check_torch(_args: argparse.Namespace) -> None:
         print("  Qwen GPU runtime requires CUDA-enabled PyTorch and an NVIDIA GPU.")
 
 
-def check_asr_providers(_args: argparse.Namespace) -> None:
+def check_asr_providers(args: argparse.Namespace) -> None:
     print("asr providers:")
     for name in RUNTIME.provider_names(kind="asr"):
-        ok, message = get_asr_provider(name).health_check()
+        ok, message = get_asr_provider(name).health_check(environment_only=args.environment_only)
         print(f"  {name}: {'OK' if ok else 'MISSING'} ({message})")
 
 
-def check_alignment_providers(_args: argparse.Namespace) -> None:
+def check_alignment_providers(args: argparse.Namespace) -> None:
     print("alignment providers:")
     for name in RUNTIME.provider_names(kind="alignment"):
-        ok, message = get_alignment_provider(name).health_check()
+        ok, message = get_alignment_provider(name).health_check(environment_only=args.environment_only)
         print(f"  {name}: {'OK' if ok else 'MISSING'} ({message})")
 
 
