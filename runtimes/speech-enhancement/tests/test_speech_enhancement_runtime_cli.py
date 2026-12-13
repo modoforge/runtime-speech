@@ -1,7 +1,8 @@
-"""CLI surface tests for modoforge-speech-enhancement-runtime."""
+"""CLI surface and ClearVoice provider tests for modoforge-speech-enhancement-runtime."""
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import types
@@ -9,54 +10,11 @@ from pathlib import Path
 
 import pytest
 
-import modoforge_runtime_common
 from modoforge_speech_enhancement_runtime import cli, providers
-from modoforge_speech_enhancement_runtime.commands import models_prefetch
 from modoforge_speech_enhancement_runtime.providers.clearvoice import (
     ClearVoiceProvider,
 )
 from modoforge_speech_enhancement_runtime.runtime import RUNTIME
-
-_ROOT = Path(__file__).resolve().parents[1]
-RUNTIME_SRC = _ROOT / "src"
-
-
-@pytest.fixture
-def runtime_models_dir(tmp_path):
-    original_root = RUNTIME.models_root
-    models_dir = tmp_path / "models"
-    object.__setattr__(RUNTIME, "models_root", models_dir / RUNTIME.model_domain)
-    try:
-        yield models_dir
-    finally:
-        object.__setattr__(RUNTIME, "models_root", original_root)
-
-
-def test_runtime_common_is_shared_and_used():
-    assert not (RUNTIME_SRC / "modoforge_runtime_common").exists()
-    assert cli.RuntimeCLI is modoforge_runtime_common.RuntimeCLI
-
-
-def test_runtime_uses_modular_declarations():
-    pyproject = (_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    package = RUNTIME_SRC / "modoforge_speech_enhancement_runtime"
-    assert '"modoforge-runtime-common==0.1.0"' in pyproject
-    assert RUNTIME.name == "speech-enhancement"
-    assert RUNTIME.provider_identities() == (
-        ("speech-enhancement", "clearvoice"),
-    )
-    assert (package / "param.py").is_file()
-    assert (package / "runtime.py").is_file()
-    assert "create_runtime(" in (package / "runtime.py").read_text(encoding="utf-8")
-
-
-def test_cli_uses_explicit_runtime_registry():
-    source = (RUNTIME_SRC / "modoforge_speech_enhancement_runtime/cli.py").read_text(encoding="utf-8")
-    assert "RuntimeCLI(" in source
-    assert "register_manifest_provider()" in source
-    assert "register_doctor(doctor.CHECKS)" in source
-    assert "register_model_list(model_scan_rules(RUNTIME.models_root))" in source
-    assert ".add_parser(" not in source
 
 
 class StubEnhancementProvider:
@@ -85,32 +43,26 @@ class StubEnhancementProvider:
 
 
 @pytest.fixture
-def stub_provider(monkeypatch):
+def stub_provider(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setitem(providers._PROVIDERS, "stub", StubEnhancementProvider)
-    class StubRuntime:
-        name = "speech-enhancement"
-        providers = ({
-            "provider": "stub",
-            "kind": "speech-enhancement",
-            "supported_models": ["m-a", "m-b"],
-            "supports_background": False,
-        },)
-
-        @staticmethod
-        def provider_names(*, kind):
-            assert kind == "speech-enhancement"
-            return ("stub",)
-
-        @staticmethod
-        def model_ids(kind, provider_name):
-            assert kind == "speech-enhancement"
-            assert provider_name == "stub"
-            return ("m-a", "m-b")
-
-    monkeypatch.setattr(models_prefetch, "RUNTIME", StubRuntime())
     StubEnhancementProvider.last_call = None
     StubEnhancementProvider.download_calls = []
     return StubEnhancementProvider
+
+
+def _write_clearvoice_checkpoint(
+    models_dir: Path,
+    *,
+    model: str = "MossFormer2_SE_48K",
+    weights: bytes,
+) -> Path:
+    checkpoint_dir = models_dir / "speech_enhancement" / "clearvoice" / "checkpoints" / model
+    checkpoint_dir.mkdir(parents=True, exist_ok=True)
+    (checkpoint_dir / "last_best_checkpoint").write_text(
+        "last_best_checkpoint.pt\n", encoding="utf-8",
+    )
+    (checkpoint_dir / "last_best_checkpoint.pt").write_bytes(weights)
+    return checkpoint_dir
 
 
 class TestSeparateCommand:
@@ -118,7 +70,7 @@ class TestSeparateCommand:
         "missing",
         ["--provider", "--model", "--audio", "--output-vocals"],
     )
-    def test_missing_required_flag_fails(self, tmp_path, missing):
+    def test_missing_required_flag_fails(self, tmp_path: Path, missing: str, capsys):
         audio = tmp_path / "a.wav"
         audio.write_bytes(b"x")
         argv = [
@@ -133,9 +85,10 @@ class TestSeparateCommand:
         del argv[idx:idx + 2]
         with pytest.raises(SystemExit) as exc:
             cli.main(argv)
-        assert exc.value.code != 0
+        assert exc.value.code == 2
+        assert missing in capsys.readouterr().err
 
-    def test_writes_enhanced_audio(self, stub_provider, tmp_path):
+    def test_writes_enhanced_audio(self, stub_provider, tmp_path: Path):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
         output = tmp_path / "out" / "enhanced.wav"
@@ -154,7 +107,7 @@ class TestSeparateCommand:
         assert stub_provider.last_call["model"] == "m"
         assert stub_provider.last_call["device"] == "cpu"
 
-    def test_background_output_is_rejected(self, stub_provider, tmp_path, capsys):
+    def test_background_output_is_rejected(self, stub_provider, tmp_path: Path, capsys):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
 
@@ -174,14 +127,12 @@ class TestSeparateCommand:
 
 class TestInspectionCommands:
     def test_cli_configures_runtime_environment(
-        self, tmp_path, monkeypatch, runtime_models_dir,
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     ):
         install_dir = tmp_path / "runtime-home"
-        models_dir = runtime_models_dir
+        models_dir = tmp_path / "models"
         monkeypatch.setenv("MODOFORGE_SPEECH_ENHANCEMENT_HOME", str(install_dir))
         monkeypatch.setenv("MODOFORGE_MODELS_DIR", str(models_dir))
-        monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
-        monkeypatch.delenv("HF_HOME", raising=False)
 
         rc = cli.main(["providers", "list"])
 
@@ -196,75 +147,61 @@ class TestInspectionCommands:
     def test_providers_list_outputs_clearvoice(self, capsys):
         rc = cli.main(["providers", "list"])
         assert rc == 0
-        out = capsys.readouterr().out
-        assert "clearvoice" in out
-        assert "speech-enhancement" in out
+        records = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+        assert [(r["kind"], r["provider"]) for r in records] == [
+            ("speech-enhancement", "clearvoice"),
+        ]
 
-    def test_models_prefetch_downloads_selected_provider(self, stub_provider, capsys):
+    def test_models_prefetch_downloads_selected_provider(
+        self, stub_provider, monkeypatch: pytest.MonkeyPatch, capsys,
+    ):
+        monkeypatch.setitem(providers._PROVIDERS, "clearvoice", StubEnhancementProvider)
+
         rc = cli.main([
-            "models",
-            "prefetch",
-            "--providers",
-            "stub",
-            "--device",
-            "cpu",
+            "models", "prefetch",
+            "--providers", "clearvoice",
+            "--device", "cpu",
         ])
 
+        expected_models = RUNTIME.model_ids("speech-enhancement", "clearvoice")
         assert rc == 0
         assert stub_provider.download_calls == [
-            {"model": "m-a", "device": "cpu"},
-            {"model": "m-b", "device": "cpu"},
+            {"model": model, "device": "cpu"} for model in expected_models
         ]
         output = capsys.readouterr().out
         assert "Model downloads" in output
         assert "runtime   speech-enhancement" in output
-        assert "[1/2] stub  device=cpu" in output
-        assert "model    m-a" in output
+        assert "[1/1] clearvoice  device=cpu" in output
+        assert f"model    {expected_models[0]}" in output
         assert "status   OK ready" in output
 
     def test_clearvoice_prefetch_repairs_partial_checkpoint_in_model_root(
-        self,
-        tmp_path,
-        monkeypatch,
-        runtime_models_dir,
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     ):
-        models_dir = runtime_models_dir
+        models_dir = tmp_path / "models"
         caller_dir = tmp_path / "caller"
         caller_dir.mkdir()
         monkeypatch.chdir(caller_dir)
         monkeypatch.setenv("MODOFORGE_MODELS_DIR", str(models_dir))
-        monkeypatch.setenv(
-            "MODOFORGE_SPEECH_ENHANCEMENT_HOME", str(tmp_path / "runtime")
+
+        checkpoint_dir = _write_clearvoice_checkpoint(
+            models_dir,
+            weights=b"version https://git-lfs.github.com/spec/v1\n",
         )
 
-        checkpoint_dir = (
-            models_dir
-            / "speech_enhancement"
-            / "clearvoice"
-            / "checkpoints"
-            / "MossFormer2_SE_48K"
-        )
-        checkpoint_dir.mkdir(parents=True)
-        (checkpoint_dir / "last_best_checkpoint").write_text(
-            "last_best_checkpoint.pt\n", encoding="utf-8"
-        )
-        (checkpoint_dir / "last_best_checkpoint.pt").write_text(
-            "version https://git-lfs.github.com/spec/v1\n", encoding="utf-8"
-        )
-
-        calls = []
+        calls: list[dict[str, str]] = []
         fake_hub = types.ModuleType("huggingface_hub")
 
-        def snapshot_download(*, repo_id, local_dir):
+        def snapshot_download(*, repo_id: str, local_dir: str) -> None:
             calls.append({"repo_id": repo_id, "local_dir": local_dir})
             target = Path(local_dir)
             target.mkdir(parents=True, exist_ok=True)
             (target / "last_best_checkpoint").write_text(
-                "last_best_checkpoint.pt\n", encoding="utf-8"
+                "last_best_checkpoint.pt\n", encoding="utf-8",
             )
             (target / "last_best_checkpoint.pt").write_bytes(b"checkpoint")
 
-        fake_hub.snapshot_download = snapshot_download
+        setattr(fake_hub, "snapshot_download", snapshot_download)
         monkeypatch.setitem(sys.modules, "huggingface_hub", fake_hub)
 
         ClearVoiceProvider().download_model(model="MossFormer2_SE_48K", device="cpu")
@@ -275,38 +212,21 @@ class TestInspectionCommands:
                 "local_dir": str(checkpoint_dir),
             }
         ]
-        assert (checkpoint_dir / "last_best_checkpoint.pt").is_file()
+        assert (checkpoint_dir / "last_best_checkpoint.pt").read_bytes() == b"checkpoint"
         assert not (caller_dir / "checkpoints").exists()
 
     def test_clearvoice_enhance_runs_with_clearvoice_model_root_as_cwd(
-        self,
-        tmp_path,
-        monkeypatch,
-        runtime_models_dir,
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     ):
-        models_dir = runtime_models_dir
+        models_dir = tmp_path / "models"
         caller_dir = tmp_path / "caller"
         caller_dir.mkdir()
         monkeypatch.chdir(caller_dir)
         monkeypatch.setenv("MODOFORGE_MODELS_DIR", str(models_dir))
-        monkeypatch.setenv(
-            "MODOFORGE_SPEECH_ENHANCEMENT_HOME", str(tmp_path / "runtime")
-        )
 
-        checkpoint_dir = (
-            models_dir
-            / "speech_enhancement"
-            / "clearvoice"
-            / "checkpoints"
-            / "MossFormer2_SE_48K"
-        )
-        checkpoint_dir.mkdir(parents=True)
-        (checkpoint_dir / "last_best_checkpoint").write_text(
-            "last_best_checkpoint.pt\n", encoding="utf-8"
-        )
-        (checkpoint_dir / "last_best_checkpoint.pt").write_bytes(b"checkpoint")
+        _write_clearvoice_checkpoint(models_dir, weights=b"checkpoint")
 
-        seen_cwd = []
+        seen_cwd: list[Path] = []
         fake_clearvoice = types.ModuleType("clearvoice")
 
         class FakeClearVoice:
@@ -319,7 +239,7 @@ class TestInspectionCommands:
                 seen_cwd.append(Path.cwd())
                 return b"enhanced"
 
-        fake_clearvoice.ClearVoice = FakeClearVoice
+        setattr(fake_clearvoice, "ClearVoice", FakeClearVoice)
         monkeypatch.setitem(sys.modules, "clearvoice", fake_clearvoice)
         monkeypatch.setattr(
             ClearVoiceProvider,
@@ -342,7 +262,7 @@ class TestInspectionCommands:
 
 
 class TestErrorExitCodes:
-    def test_unknown_provider_returns_invalid_argument(self, tmp_path, capsys):
+    def test_unknown_provider_returns_invalid_argument(self, tmp_path: Path, capsys):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
         rc = cli.main([

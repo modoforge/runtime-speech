@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install pytest numpy soundfile langcodes language-data huggingface-hub
+      - run: python -m pip install pytest langcodes language-data
       - uses: ./runtime-common/.github/actions/verify-runtime-install
         with:
           runtime: ${{ matrix.runtime }}
@@ -38,4 +38,4 @@ jobs:
         working-directory: runtimes/${{ matrix.runtime }}
         env:
           MODOFORGE_HOME: ${{ runner.temp }}/modoforge
-        run: python -I -m pytest -q -o pythonpath= tests
+        run: python -I -m pytest -q tests

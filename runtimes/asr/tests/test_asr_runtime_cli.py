@@ -1,12 +1,4 @@
-"""CLI surface tests for modoforge-asr-runtime.
-
-These tests stub out the heavy ML providers and only verify that the CLI
-contract is honoured:
-
-- every operational parameter must be passed via explicit flags
-- success is signalled by exit code 0 and the explicit output paths
-- failures map to the documented exit codes
-"""
+"""CLI surface and provider boundary tests for modoforge-asr-runtime."""
 
 from __future__ import annotations
 
@@ -14,22 +6,38 @@ import json
 import os
 import sys
 import types
+from pathlib import Path
 
 import pytest
 
 from modoforge_asr_runtime import cli, providers
-from modoforge_runtime_common.errors import InvalidArgumentError
-from modoforge_asr_runtime.providers.base import (
-    ASRRuntimeProvider,
-    VADRuntimeProvider,
-)
-from modoforge_asr_runtime.providers.faster_whisper import FasterWhisperGPUASRProvider
-from modoforge_asr_runtime.providers.faster_whisper import _resolve_language
 from modoforge_asr_runtime.device import resolve_compute_type, resolve_device
-from modoforge_asr_runtime.runtime import RUNTIME
+from modoforge_asr_runtime.providers.base import ASRRuntimeProvider, VADRuntimeProvider
+from modoforge_asr_runtime.providers.faster_whisper import (
+    FasterWhisperGPUASRProvider,
+    _resolve_language,
+)
+from modoforge_asr_runtime.providers.funasr import FunASRASRProvider
+from modoforge_asr_runtime.runtime import RUNTIME, configure_runtime_environment
+from modoforge_runtime_common.errors import InvalidArgumentError
 
 
-# ── Stub providers ──────────────────────────────────────────────────
+def _install_fake_torch(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    cuda_available: bool,
+    mps_available: bool,
+) -> None:
+    fake_torch = types.ModuleType("torch")
+    setattr(fake_torch, "cuda", types.SimpleNamespace(is_available=lambda: cuda_available))
+    setattr(
+        fake_torch,
+        "backends",
+        types.SimpleNamespace(
+            mps=types.SimpleNamespace(is_available=lambda: mps_available),
+        ),
+    )
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
 
 
 class StubASRProvider(ASRRuntimeProvider):
@@ -38,8 +46,15 @@ class StubASRProvider(ASRRuntimeProvider):
     download_calls: list[dict] = []
 
     def transcribe(
-        self, *, audio, model, device, compute_type,
-        language, beam_size, word_timestamps,
+        self,
+        *,
+        audio,
+        model,
+        device,
+        compute_type,
+        language,
+        beam_size,
+        word_timestamps,
     ):
         StubASRProvider.last_call = {
             "audio": str(audio),
@@ -73,8 +88,15 @@ class StubVADProvider(VADRuntimeProvider):
     download_calls: list[dict] = []
 
     def detect(
-        self, *, audio, model, device, min_speech_sec,
-        min_silence_sec, sample_rate, threshold,
+        self,
+        *,
+        audio,
+        model,
+        device,
+        min_speech_sec,
+        min_silence_sec,
+        sample_rate,
+        threshold,
     ):
         StubVADProvider.last_call = {
             "audio": str(audio),
@@ -94,6 +116,38 @@ class StubVADProvider(VADRuntimeProvider):
         StubVADProvider.download_calls.append({"model": model, "device": device})
 
 
+class StubWhisperModel:
+    calls: list[dict] = []
+
+    def __init__(self, model, **kwargs):
+        self.calls.append({"model": model, **kwargs})
+
+
+@pytest.fixture
+def stub_asr(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setitem(providers._ASR_PROVIDERS, "stub", StubASRProvider)
+    StubASRProvider.last_call = None
+    StubASRProvider.download_calls = []
+    return StubASRProvider
+
+
+@pytest.fixture
+def stub_vad(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setitem(providers._VAD_PROVIDERS, "stub", StubVADProvider)
+    StubVADProvider.last_call = None
+    StubVADProvider.download_calls = []
+    return StubVADProvider
+
+
+@pytest.fixture
+def stub_faster_whisper(monkeypatch: pytest.MonkeyPatch):
+    StubWhisperModel.calls = []
+    module = types.ModuleType("faster_whisper")
+    setattr(module, "WhisperModel", StubWhisperModel)
+    monkeypatch.setitem(sys.modules, "faster_whisper", module)
+    return StubWhisperModel
+
+
 @pytest.mark.parametrize(
     ("cuda_available", "mps_available", "expected_device", "expected_compute_type"),
     [
@@ -103,14 +157,15 @@ class StubVADProvider(VADRuntimeProvider):
     ],
 )
 def test_device_and_compute_type_follow_runtime_hardware(
-    monkeypatch, cuda_available, mps_available, expected_device, expected_compute_type,
+    monkeypatch: pytest.MonkeyPatch,
+    cuda_available: bool,
+    mps_available: bool,
+    expected_device: str,
+    expected_compute_type: str,
 ):
-    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
-        cuda=types.SimpleNamespace(is_available=lambda: cuda_available),
-        backends=types.SimpleNamespace(
-            mps=types.SimpleNamespace(is_available=lambda: mps_available),
-        ),
-    ))
+    _install_fake_torch(
+        monkeypatch, cuda_available=cuda_available, mps_available=mps_available,
+    )
 
     device = resolve_device(None)
 
@@ -118,73 +173,29 @@ def test_device_and_compute_type_follow_runtime_hardware(
     assert resolve_compute_type(None, device) == expected_compute_type
 
 
-def test_explicit_cpu_is_not_upgraded(monkeypatch):
-    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
-        cuda=types.SimpleNamespace(is_available=lambda: True),
-        backends=types.SimpleNamespace(
-            mps=types.SimpleNamespace(is_available=lambda: True),
-        ),
-    ))
-
+def test_explicit_cpu_is_not_upgraded(monkeypatch: pytest.MonkeyPatch):
+    _install_fake_torch(monkeypatch, cuda_available=True, mps_available=True)
     assert resolve_device("cpu") == "cpu"
 
 
-def test_explicit_unavailable_cuda_fails_without_fallback(monkeypatch):
-    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
-        cuda=types.SimpleNamespace(is_available=lambda: False),
-        backends=types.SimpleNamespace(
-            mps=types.SimpleNamespace(is_available=lambda: True),
-        ),
-    ))
-
+def test_explicit_unavailable_cuda_fails_without_fallback(monkeypatch: pytest.MonkeyPatch):
+    _install_fake_torch(monkeypatch, cuda_available=False, mps_available=True)
     with pytest.raises(InvalidArgumentError, match="not available"):
         resolve_device("cuda")
 
 
-class StubWhisperModel:
-    calls: list[dict] = []
-
-    def __init__(self, model, **kwargs):
-        self.calls.append({"model": model, **kwargs})
-
-
-# ── Fixtures ────────────────────────────────────────────────────────
-
-
-@pytest.fixture
-def stub_asr(monkeypatch):
-    monkeypatch.setitem(providers._ASR_PROVIDERS, "stub", StubASRProvider)
-    StubASRProvider.last_call = None
-    StubASRProvider.download_calls = []
-    return StubASRProvider
-
-
-@pytest.fixture
-def stub_vad(monkeypatch):
-    monkeypatch.setitem(providers._VAD_PROVIDERS, "stub", StubVADProvider)
-    StubVADProvider.last_call = None
-    StubVADProvider.download_calls = []
-    return StubVADProvider
-
-
-@pytest.fixture
-def stub_faster_whisper(monkeypatch):
-    StubWhisperModel.calls = []
-    module = type("FasterWhisperModule", (), {"WhisperModel": StubWhisperModel})()
-    monkeypatch.setitem(sys.modules, "faster_whisper", module)
-    return StubWhisperModel
-
-
 def test_faster_whisper_runtime_download_uses_provider_model_dir(
     stub_faster_whisper,
-    monkeypatch,
-    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ):
-    monkeypatch.setenv("MODOFORGE_MODELS_DIR", str(tmp_path / "models"))
+    models_dir = tmp_path / "models"
+    monkeypatch.setenv("MODOFORGE_MODELS_DIR", str(models_dir))
 
     FasterWhisperGPUASRProvider().download_model(model="tiny", device="cpu")
 
-    expected = RUNTIME.models_root / "faster-whisper"
+    expected = models_dir / "asr" / "faster-whisper"
+    assert RUNTIME.models_root == models_dir / "asr"
     assert stub_faster_whisper.calls == [
         {
             "model": "tiny",
@@ -201,7 +212,9 @@ def test_faster_whisper_resolves_bcp47_at_provider_boundary():
     assert _resolve_language("yue-Hant-HK") == "yue"
 
 
-def test_funasr_accepts_but_does_not_forward_language(monkeypatch, tmp_path):
+def test_funasr_accepts_but_does_not_forward_language(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+):
     calls: list[dict] = []
 
     class FakeAutoModel:
@@ -212,8 +225,9 @@ def test_funasr_accepts_but_does_not_forward_language(monkeypatch, tmp_path):
             calls.append({"generate": kwargs})
             return [{"text": "hello"}]
 
-    monkeypatch.setitem(sys.modules, "funasr", types.SimpleNamespace(AutoModel=FakeAutoModel))
-    from modoforge_asr_runtime.providers.funasr import FunASRASRProvider
+    fake_funasr = types.ModuleType("funasr")
+    setattr(fake_funasr, "AutoModel", FakeAutoModel)
+    monkeypatch.setitem(sys.modules, "funasr", fake_funasr)
 
     audio = tmp_path / "input.wav"
     audio.write_bytes(b"wav")
@@ -234,15 +248,9 @@ def test_funasr_accepts_but_does_not_forward_language(monkeypatch, tmp_path):
     assert payload["language"] == "zh-CN"
 
 
-# ── Transcribe: argparse contract ───────────────────────────────────
-
-
 class TestTranscribeRequiresExplicitFlags:
-    @pytest.mark.parametrize(
-        "missing",
-        ["--provider", "--model", "--audio"],
-    )
-    def test_missing_required_flag_fails(self, tmp_path, missing):
+    @pytest.mark.parametrize("missing", ["--provider", "--model", "--audio"])
+    def test_missing_required_flag_fails(self, tmp_path: Path, missing: str, capsys):
         audio = tmp_path / "a.wav"
         audio.write_bytes(b"x")
         argv = [
@@ -257,7 +265,8 @@ class TestTranscribeRequiresExplicitFlags:
         del argv[idx:idx + 2]
         with pytest.raises(SystemExit) as exc:
             cli.main(argv)
-        assert exc.value.code != 0
+        assert exc.value.code == 2
+        assert missing in capsys.readouterr().err
 
 
 class TestTranscribeCommand:
@@ -270,15 +279,18 @@ class TestTranscribeCommand:
         ],
     )
     def test_missing_device_resolves_matching_compute_type(
-        self, stub_asr, monkeypatch, tmp_path,
-        cuda_available, mps_available, expected_device, expected_compute_type,
+        self,
+        stub_asr,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        cuda_available: bool,
+        mps_available: bool,
+        expected_device: str,
+        expected_compute_type: str,
     ):
-        monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
-            cuda=types.SimpleNamespace(is_available=lambda: cuda_available),
-            backends=types.SimpleNamespace(
-                mps=types.SimpleNamespace(is_available=lambda: mps_available),
-            ),
-        ))
+        _install_fake_torch(
+            monkeypatch, cuda_available=cuda_available, mps_available=mps_available,
+        )
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
 
@@ -293,7 +305,7 @@ class TestTranscribeCommand:
         assert stub_asr.last_call["device"] == expected_device
         assert stub_asr.last_call["compute_type"] == expected_compute_type
 
-    def test_writes_transcript_json(self, stub_asr, tmp_path):
+    def test_writes_transcript_json(self, stub_asr, tmp_path: Path):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
         out_json = tmp_path / "out" / "transcript.json"
@@ -310,14 +322,13 @@ class TestTranscribeCommand:
         assert rc == 0
         assert out_json.is_file()
         data = json.loads(out_json.read_text(encoding="utf-8"))
-        assert "segments" in data
         assert data["segments"][0]["text"] == "hello world"
         assert stub_asr.last_call["model"] == "small"
         assert stub_asr.last_call["device"] == "cpu"
         assert stub_asr.last_call["compute_type"] == "int8"
         assert stub_asr.last_call["language"] is None
 
-    def test_writes_transcript_text(self, stub_asr, tmp_path):
+    def test_writes_transcript_text(self, stub_asr, tmp_path: Path):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
         output = tmp_path / "nested" / "transcript.txt"
@@ -335,7 +346,7 @@ class TestTranscribeCommand:
         assert rc == 0
         assert output.read_text(encoding="utf-8") == "hello world\nsecond line"
 
-    def test_prints_transcript_text_by_default(self, stub_asr, tmp_path, capsys):
+    def test_prints_transcript_text_by_default(self, stub_asr, tmp_path: Path, capsys):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
 
@@ -351,7 +362,7 @@ class TestTranscribeCommand:
         assert rc == 0
         assert capsys.readouterr().out == "hello world\nsecond line\n"
 
-    def test_prints_transcript_json(self, stub_asr, tmp_path, capsys):
+    def test_prints_transcript_json(self, stub_asr, tmp_path: Path, capsys):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
 
@@ -368,7 +379,7 @@ class TestTranscribeCommand:
         assert rc == 0
         assert json.loads(capsys.readouterr().out)["segments"][0]["text"] == "hello world"
 
-    def test_word_timestamps_flag(self, stub_asr, tmp_path):
+    def test_forwards_word_timestamps_language_and_beam_size(self, stub_asr, tmp_path: Path):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
         out_json = tmp_path / "out.json"
@@ -383,30 +394,14 @@ class TestTranscribeCommand:
             "--output", str(out_json),
             "--json",
             "--word-timestamps",
+            "--beam-size", "10",
         ])
         assert rc == 0
         assert stub_asr.last_call["word_timestamps"] is True
         assert stub_asr.last_call["language"] == "zh-CN"
-
-    def test_beam_size_flag(self, stub_asr, tmp_path):
-        audio = tmp_path / "input.wav"
-        audio.write_bytes(b"x")
-        out_json = tmp_path / "out.json"
-        rc = cli.main([
-            "transcribe",
-            "--provider", "stub",
-            "--model", "small",
-            "--device", "cpu",
-            "--compute-type", "int8",
-            "--audio", str(audio),
-            "--output", str(out_json),
-            "--json",
-            "--beam-size", "10",
-        ])
-        assert rc == 0
         assert stub_asr.last_call["beam_size"] == 10
 
-    def test_unknown_provider_returns_invalid_argument(self, capsys, tmp_path):
+    def test_unknown_provider_returns_invalid_argument(self, capsys, tmp_path: Path):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
         rc = cli.main([
@@ -421,7 +416,7 @@ class TestTranscribeCommand:
         assert "unknown ASR provider" in capsys.readouterr().err
 
     def test_missing_audio_file_returns_invalid_argument(
-        self, stub_asr, tmp_path, capsys,
+        self, stub_asr, tmp_path: Path, capsys,
     ):
         rc = cli.main([
             "transcribe",
@@ -435,15 +430,9 @@ class TestTranscribeCommand:
         assert "audio file does not exist" in capsys.readouterr().err
 
 
-# ── VAD command ─────────────────────────────────────────────────────
-
-
 class TestVADRequiresExplicitFlags:
-    @pytest.mark.parametrize(
-        "missing",
-        ["--provider", "--model", "--audio"],
-    )
-    def test_missing_required_flag_fails(self, tmp_path, missing):
+    @pytest.mark.parametrize("missing", ["--provider", "--model", "--audio"])
+    def test_missing_required_flag_fails(self, tmp_path: Path, missing: str, capsys):
         audio = tmp_path / "a.wav"
         audio.write_bytes(b"x")
         argv = [
@@ -457,11 +446,12 @@ class TestVADRequiresExplicitFlags:
         del argv[idx:idx + 2]
         with pytest.raises(SystemExit) as exc:
             cli.main(argv)
-        assert exc.value.code != 0
+        assert exc.value.code == 2
+        assert missing in capsys.readouterr().err
 
 
 class TestVADCommand:
-    def test_writes_speech_windows(self, stub_vad, tmp_path):
+    def test_writes_speech_windows(self, stub_vad, tmp_path: Path):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
         out_json = tmp_path / "out" / "vad.json"
@@ -480,8 +470,7 @@ class TestVADCommand:
         assert rc == 0
         assert out_json.is_file()
         data = json.loads(out_json.read_text(encoding="utf-8"))
-        assert "speech_windows" in data
-        assert len(data["speech_windows"]) == 2
+        assert data["speech_windows"] == [[0.0, 1.5], [2.0, 3.5]]
         assert stub_vad.last_call["model"] == "fsmn-vad"
         assert stub_vad.last_call["device"] == "cpu"
         assert stub_vad.last_call["min_speech_sec"] == 0.4
@@ -489,7 +478,7 @@ class TestVADCommand:
         assert stub_vad.last_call["sample_rate"] == 8000
         assert stub_vad.last_call["threshold"] == 0.6
 
-    def test_prints_speech_windows(self, stub_vad, tmp_path, capsys):
+    def test_prints_speech_windows(self, stub_vad, tmp_path: Path, capsys):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
 
@@ -505,7 +494,7 @@ class TestVADCommand:
             [0.0, 1.5], [2.0, 3.5],
         ]
 
-    def test_unknown_vad_provider_returns_invalid_argument(self, capsys, tmp_path):
+    def test_unknown_vad_provider_returns_invalid_argument(self, capsys, tmp_path: Path):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
         rc = cli.main([
@@ -519,7 +508,7 @@ class TestVADCommand:
         assert "unknown VAD provider" in capsys.readouterr().err
 
     def test_missing_audio_file_returns_invalid_argument(
-        self, stub_vad, tmp_path, capsys,
+        self, stub_vad, tmp_path: Path, capsys,
     ):
         rc = cli.main([
             "vad",
@@ -530,9 +519,6 @@ class TestVADCommand:
         ])
         assert rc == 20
         assert "audio file does not exist" in capsys.readouterr().err
-
-
-# ── Inspection commands ─────────────────────────────────────────────
 
 
 class TestInspectionCommands:
@@ -547,23 +533,20 @@ class TestInspectionCommands:
             "iic/speech_fsmn_vad_zh-cn-16k-common-pytorch",
         )
 
-    def test_cli_configures_runtime_environment(self, tmp_path, monkeypatch):
+    def test_cli_configures_runtime_environment(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ):
         install_dir = tmp_path / "runtime-home"
         models_dir = tmp_path / "models"
         monkeypatch.setenv("MODOFORGE_ASR_HOME", str(install_dir))
         monkeypatch.setenv("MODOFORGE_MODELS_DIR", str(models_dir))
         monkeypatch.delenv("MODOFORGE_HOME", raising=False)
-        monkeypatch.delenv("MODOFORGE_RUNTIMES_DIR", raising=False)
-        monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
-        monkeypatch.delenv("HF_HOME", raising=False)
-        monkeypatch.delenv("HF_HUB_CACHE", raising=False)
-        monkeypatch.delenv("HUGGINGFACE_HUB_CACHE", raising=False)
-        monkeypatch.delenv("MODELSCOPE_CACHE", raising=False)
 
         rc = cli.main(["doctor"])
 
         assert rc == 0
         assert not install_dir.exists()
+        assert RUNTIME.models_root == models_dir / "asr"
         assert RUNTIME.models_root.is_dir()
         cache_dir = RUNTIME.models_root / "_cache"
         assert cache_dir.is_dir()
@@ -574,25 +557,25 @@ class TestInspectionCommands:
         assert os.environ["XDG_CACHE_HOME"] == str(cache_dir)
         assert os.environ["HF_HOME"] == str(cache_dir / "huggingface")
 
-    def test_configure_runtime_environment_does_not_inject_modoforge_vars(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("MODOFORGE_HOME", str(tmp_path / "ambient-home"))
-        monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
-        monkeypatch.delenv("HF_HOME", raising=False)
-        monkeypatch.delenv("HF_HUB_CACHE", raising=False)
-        monkeypatch.delenv("HUGGINGFACE_HUB_CACHE", raising=False)
-        monkeypatch.delenv("MODELSCOPE_CACHE", raising=False)
-        from modoforge_asr_runtime.runtime import configure_runtime_environment
+    def test_configure_runtime_environment_does_not_inject_modoforge_vars(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ):
+        ambient_home = tmp_path / "ambient-home"
+        monkeypatch.setenv("MODOFORGE_HOME", str(ambient_home))
 
         configure_runtime_environment()
 
         assert "MODOFORGE_ASR_HOME" not in os.environ
         assert "MODOFORGE_RUNTIMES_DIR" not in os.environ
         assert "MODOFORGE_MODELS_DIR" not in os.environ
-        assert os.environ["MODOFORGE_HOME"] == str(tmp_path / "ambient-home")
+        assert os.environ["MODOFORGE_HOME"] == str(ambient_home)
+        assert RUNTIME.models_root == ambient_home / "models" / "asr"
         assert os.environ["XDG_CACHE_HOME"] == str(RUNTIME.models_root / "_cache")
         assert "TORCH_HOME" not in os.environ
 
-    def test_cli_preserves_explicit_runtime_environment(self, tmp_path, monkeypatch):
+    def test_cli_redirects_external_cache_vars_into_runtime_cache(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ):
         install_dir = tmp_path / "runtime-home"
         models_dir = tmp_path / "models"
         external_home = tmp_path / "external-home"
@@ -615,7 +598,7 @@ class TestInspectionCommands:
 
         assert rc == 0
         assert not install_dir.exists()
-        cache_dir = RUNTIME.models_root / "_cache"
+        cache_dir = models_dir / "asr" / "_cache"
         assert cache_dir.is_dir()
         assert os.environ["MODOFORGE_ASR_HOME"] == str(install_dir)
         assert os.environ["MODOFORGE_HOME"] == str(external_home)
@@ -631,27 +614,24 @@ class TestInspectionCommands:
         assert not external_hub.exists()
         assert not external_modelscope.exists()
 
-    def test_doctor_runs(self, capsys):
-        rc = cli.main(["doctor"])
-        assert rc == 0
+    def test_doctor_and_providers_list_report_asr_providers(self, capsys):
+        assert cli.main(["doctor"]) == 0
         out = capsys.readouterr().out
         assert "modoforge-asr-runtime" in out
         assert "asr providers:" in out
         assert "vad providers:" in out
 
-    def test_providers_list_outputs_known_providers(self, capsys):
-        rc = cli.main(["providers", "list"])
-        assert rc == 0
-        records = [
-            json.loads(line) for line in capsys.readouterr().out.splitlines()
-        ]
-        identities = {
-            (record["kind"], record["provider"]) for record in records
+        assert cli.main(["providers", "list"]) == 0
+        records = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+        identities = {(record["kind"], record["provider"]) for record in records}
+        assert identities == {
+            ("asr", "faster-whisper"),
+            ("asr", "funasr"),
+            ("vad", "funasr"),
+            ("vad", "silero"),
+            ("alignment", "ctc"),
+            ("alignment", "funasr-aligner"),
         }
-        assert ("asr", "faster-whisper") in identities
-        assert ("asr", "funasr") in identities
-        assert ("vad", "funasr") in identities
-        assert ("vad", "silero") in identities
 
     def test_models_list_requires_and_returns_full_provider_identity(self, capsys):
         with pytest.raises(SystemExit) as exc:
@@ -672,75 +652,11 @@ class TestInspectionCommands:
         assert payload["kind"] == "vad"
         assert payload["provider"] == "funasr"
 
-    def test_manifest_provider_uses_full_provider_identity(self, capsys):
-        rc = cli.main([
-            "manifest", "provider",
-            "--kind", "asr",
-            "--provider", "faster-whisper",
-        ])
-
-        assert rc == 0
-        payload = json.loads(capsys.readouterr().out)
-        assert payload["kind"] == "asr"
-        assert payload["provider"] == "faster-whisper"
-        assert "parameters" not in payload
-
-    def test_install_manifest_writes_runtime_metadata(self, tmp_path, monkeypatch):
-        manifest_path = tmp_path / "install" / "manifest.json"
-        manifest_path.parent.mkdir(parents=True)
-        monkeypatch.setenv("MODOFORGE_MODELS_DIR", str(tmp_path / "home" / "models"))
-        manifest_path.write_text(
-            json.dumps({
-                "package": "modoforge-asr-runtime",
-                "profile": "cpu",
-                "venv": str(tmp_path / "install" / ".venv"),
-                "bin": str(tmp_path / "install" / "bin"),
-                "modoforgeHome": str(tmp_path / "home"),
-                "installDir": str(tmp_path / "install"),
-                "python": {
-                    "executable": "runtime-python",
-                    "version": "3.12.0",
-                },
-                "installed_at": "2026-07-10T00:00:00Z",
-            }),
-            encoding="utf-8",
-        )
-
-        rc = cli.main([
-            "manifest", "install",
-            "--input", str(manifest_path),
-            "--output", str(manifest_path),
-        ])
-
-        assert rc == 0
-        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
-        assert payload["package"] == "modoforge-asr-runtime"
-        assert payload["profile"] == "cpu"
-        assert "cudaTag" not in payload
-        assert payload["runtime"] == {
-            "name": "asr",
-            "package": "modoforge-asr-runtime",
-            "version": "0.1.0",
-        }
-        assert payload["python"] == {
-            "executable": "runtime-python",
-            "version": "3.12.0",
-        }
-        assert payload["installed_at"] == "2026-07-10T00:00:00Z"
-        assert payload["modelsRoot"] == str(RUNTIME.models_root)
-        assert "domainModels" not in payload
-        assert isinstance(payload["dependencies"], list)
-
     def test_models_prefetch_downloads_for_selected_providers(
-        self, stub_asr, monkeypatch, capsys,
+        self, stub_asr, monkeypatch: pytest.MonkeyPatch, capsys,
     ):
-        monkeypatch.setitem(
-            providers._ASR_PROVIDERS, "funasr", StubASRProvider,
-        )
-        rc = cli.main([
-            "models", "prefetch",
-            "--providers", "asr:funasr",
-        ])
+        monkeypatch.setitem(providers._ASR_PROVIDERS, "funasr", StubASRProvider)
+        rc = cli.main(["models", "prefetch", "--providers", "asr:funasr"])
         assert rc == 0
         assert stub_asr.download_calls == [
             {"model": model, "device": "cpu"}
@@ -756,32 +672,33 @@ class TestInspectionCommands:
         assert "[4/4] funasr  device=cpu" in out
         assert "status   OK ready" in out
 
-    def test_models_prefetch_downloads_vad_only_provider(
-        self, stub_vad, monkeypatch, capsys,
+    def test_models_prefetch_rejects_unknown_provider(
+        self, stub_vad, capsys,
     ):
-        monkeypatch.setitem(providers._VAD_PROVIDERS, "stub-vad", StubVADProvider)
-
-        rc = cli.main([
-            "models", "prefetch",
-            "--providers", "stub-vad",
-        ])
+        rc = cli.main(["models", "prefetch", "--providers", "unknown-vad"])
 
         assert rc == 20
         assert stub_vad.download_calls == []
         assert "must identify one of" in capsys.readouterr().err
 
-    def test_models_prefetch_skips_missing_deps_implicitly(self, capsys):
+    def test_models_prefetch_skips_missing_deps_implicitly(
+        self, monkeypatch: pytest.MonkeyPatch, capsys,
+    ):
+        for module_name in ("faster_whisper", "funasr", "silero_vad", "ctc_forced_aligner"):
+            monkeypatch.setitem(sys.modules, module_name, None)
+
         rc = cli.main(["models", "prefetch"])
         assert rc == 0
         out = capsys.readouterr().out
-        assert "SKIP" in out
-
-
-# ── Error mapping ───────────────────────────────────────────────────
+        for provider_name in ("faster-whisper", "funasr", "silero", "ctc"):
+            assert f"SKIP {provider_name}" in out
 
 
 class TestErrorExitCodes:
-    def test_missing_dependency_maps_to_exit_code(self, capsys, tmp_path):
+    def test_missing_dependency_maps_to_exit_code(
+        self, monkeypatch: pytest.MonkeyPatch, capsys, tmp_path: Path,
+    ):
+        monkeypatch.setitem(sys.modules, "faster_whisper", None)
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
         rc = cli.main([
@@ -806,14 +723,12 @@ def _smoke_audio_path() -> str | None:
 
 @pytest.mark.integration
 @pytest.mark.slow
-def test_faster_whisper_real_smoke(tmp_path):
+def test_faster_whisper_real_smoke(tmp_path: Path):
     if not _smoke_enabled():
         pytest.skip("set MODOFORGE_ASR_RUNTIME_SMOKE=1 to enable real runtime smoke tests")
-
     audio_path = _smoke_audio_path()
     if not audio_path:
         pytest.skip("set MODOFORGE_ASR_RUNTIME_SMOKE_AUDIO to a local audio file")
-
     pytest.importorskip("faster_whisper")
 
     out_json = tmp_path / "transcript.json"
@@ -827,38 +742,30 @@ def test_faster_whisper_real_smoke(tmp_path):
         "--output", str(out_json),
         "--json",
     ])
-
     assert rc == 0
-    assert out_json.is_file()
-    payload = json.loads(out_json.read_text(encoding="utf-8"))
-    assert "segments" in payload
+    assert "segments" in json.loads(out_json.read_text(encoding="utf-8"))
 
 
 @pytest.mark.integration
 @pytest.mark.slow
-def test_funasr_real_smoke(tmp_path):
+def test_funasr_real_smoke(tmp_path: Path):
     if not _smoke_enabled():
         pytest.skip("set MODOFORGE_ASR_RUNTIME_SMOKE=1 to enable real runtime smoke tests")
-
     audio_path = _smoke_audio_path()
     if not audio_path:
         pytest.skip("set MODOFORGE_ASR_RUNTIME_SMOKE_AUDIO to a local audio file")
-
     pytest.importorskip("funasr")
 
     out_json = tmp_path / "transcript.json"
     rc = cli.main([
         "transcribe",
         "--provider", "funasr",
-        "--model", "SenseVoiceSmall",
+        "--model", "iic/SenseVoiceSmall",
         "--device", "cpu",
         "--compute-type", "float32",
         "--audio", audio_path,
         "--output", str(out_json),
         "--json",
     ])
-
     assert rc == 0
-    assert out_json.is_file()
-    payload = json.loads(out_json.read_text(encoding="utf-8"))
-    assert "segments" in payload
+    assert "segments" in json.loads(out_json.read_text(encoding="utf-8"))

@@ -29,7 +29,6 @@ dependencies = [
 modoforge-asr-runtime = "modoforge_asr_runtime.cli:main"
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
 testpaths = ["tests"]
 markers = ["integration: requires an installed model backend", "slow: runs model inference"]
 

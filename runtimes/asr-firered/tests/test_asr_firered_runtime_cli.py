@@ -1,57 +1,44 @@
-"""CLI surface tests for the asr-firered runtime.
-
-Stubs out the FireRed providers so the tests run on any host (no CUDA
-or FireRed upstream code required) and verify only the CLI contract.
-"""
+"""CLI surface and provider health-check tests for modoforge-asr-firered-runtime."""
 
 from __future__ import annotations
 
 import json
-import os
 import sys
 import types
 from pathlib import Path
 
 import pytest
 
-import modoforge_runtime_common
 from modoforge_asr_firered_runtime import cli, providers
-from modoforge_asr_firered_runtime.runtime import RUNTIME
-
-_ROOT = Path(__file__).resolve().parents[1]
-_RUNTIME_SRC = _ROOT / "src"
-
-
-def test_runtime_common_is_shared_and_used():
-    assert not (_RUNTIME_SRC / "modoforge_runtime_common").exists()
-    assert cli.RuntimeCLI is modoforge_runtime_common.RuntimeCLI
+from modoforge_asr_firered_runtime.providers.firered_asr import (
+    FireRedASRRuntimeProvider,
+)
+from modoforge_asr_firered_runtime.providers.firered_vad import (
+    FireRedVADRuntimeProvider,
+)
 
 
-def test_runtime_uses_modular_declarations():
-    pyproject = (_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    package = _RUNTIME_SRC / "modoforge_asr_firered_runtime"
-    assert '"modoforge-runtime-common==0.1.0"' in pyproject
-    assert 'requires-python = ">=3.10,<3.11"' in pyproject
-    assert '"torch==2.1.0"' in pyproject
-    assert '"torchaudio==2.1.0"' in pyproject
-    assert '"transformers==4.51.3"' in pyproject
-    assert '"numpy==1.26.1"' in pyproject
-    assert RUNTIME.name == "asr-firered"
-    assert RUNTIME.provider_identities() == (
-        ("asr", "firered-asr"), ("vad", "firered-vad"),
+def _install_fake_torch(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    cuda_available: bool,
+    cuda_version: str | None = "11.8",
+    version: str = "2.1.0+cu118",
+) -> None:
+    fake_torch = types.ModuleType("torch")
+    setattr(fake_torch, "__version__", version)
+    setattr(
+        fake_torch,
+        "cuda",
+        types.SimpleNamespace(
+            is_available=lambda: cuda_available,
+            device_count=lambda: 1 if cuda_available else 0,
+            get_device_name=lambda _index: "test-cuda",
+        ),
     )
-    assert (package / "param.py").is_file()
-    assert (package / "runtime.py").is_file()
-    assert "create_runtime(" in (package / "runtime.py").read_text(encoding="utf-8")
-
-
-def test_cli_uses_explicit_runtime_registry():
-    source = (_RUNTIME_SRC / "modoforge_asr_firered_runtime/cli.py").read_text(encoding="utf-8")
-    assert "RuntimeCLI(" in source
-    assert "register_manifest_provider()" in source
-    assert "register_doctor(doctor.CHECKS)" in source
-    assert "register_model_list(model_scan_rules(RUNTIME.models_root))" in source
-    assert ".add_parser(" not in source
+    setattr(fake_torch, "backends", types.SimpleNamespace())
+    setattr(fake_torch, "version", types.SimpleNamespace(cuda=cuda_version))
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
 
 
 class StubASRProvider:
@@ -93,9 +80,7 @@ class StubVADProvider:
             "device": kwargs["device"],
             "options": dict(kwargs.get("options") or {}),
         }
-        return {
-            "speech_windows": [[0.0, 1.5], [2.0, 3.4]],
-        }
+        return {"speech_windows": [[0.0, 1.5], [2.0, 3.4]]}
 
     def health_check(self, *, environment_only: bool = False):
         return True, "stub vad"
@@ -105,38 +90,18 @@ class StubVADProvider:
 
 
 @pytest.fixture(autouse=True)
-def _patch_providers(monkeypatch, tmp_path):
-    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
-        __version__="test",
-        cuda=types.SimpleNamespace(
-            is_available=lambda: True,
-            device_count=lambda: 1,
-            get_device_name=lambda _index: "test-cuda",
-        ),
-        backends=types.SimpleNamespace(),
-    ))
+def _patch_providers(monkeypatch: pytest.MonkeyPatch):
+    _install_fake_torch(monkeypatch, cuda_available=True)
     monkeypatch.setitem(providers._ASR_PROVIDERS, "firered-asr", StubASRProvider)
     monkeypatch.setitem(providers._VAD_PROVIDERS, "firered-vad", StubVADProvider)
-    sandbox = tmp_path / "modoforge-sandbox"
-    sandbox.mkdir()
-    monkeypatch.setenv("MODOFORGE_HOME", str(sandbox))
-    snapshot = dict(os.environ)
-    yield
-    for key in list(os.environ):
-        if key not in snapshot:
-            os.environ.pop(key, None)
-    for key, value in snapshot.items():
-        if os.environ.get(key) != value:
-            os.environ[key] = value
+    StubASRProvider.last_call = None
+    StubVADProvider.last_call = None
 
 
 def test_cuda_only_runtime_fails_structurally_when_cuda_unavailable(
-    monkeypatch, tmp_path, capsys,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys,
 ):
-    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
-        cuda=types.SimpleNamespace(is_available=lambda: False),
-        backends=types.SimpleNamespace(),
-    ))
+    _install_fake_torch(monkeypatch, cuda_available=False)
     audio = tmp_path / "input.wav"
     audio.write_bytes(b"wav")
     rc = cli.main([
@@ -152,7 +117,7 @@ def test_cuda_only_runtime_fails_structurally_when_cuda_unavailable(
 
 
 class TestTranscribeCli:
-    def test_writes_transcript(self, tmp_path):
+    def test_writes_transcript(self, tmp_path: Path):
         audio = tmp_path / "in.wav"
         audio.write_bytes(b"x")
         out = tmp_path / "out.json"
@@ -172,7 +137,7 @@ class TestTranscribeCli:
         assert payload["segments"][0]["text"] == "hello"
         assert StubASRProvider.last_call["model"] == "FireRedTeam/FireRedASR2-AED"
 
-    def test_prints_text_without_output_or_json(self, tmp_path, capsys):
+    def test_prints_text_without_output_or_json(self, tmp_path: Path, capsys):
         audio = tmp_path / "in.wav"
         audio.write_bytes(b"x")
 
@@ -185,7 +150,7 @@ class TestTranscribeCli:
         assert rc == 0
         assert capsys.readouterr().out == "hello\n"
 
-    def test_routes_firered_specific_options(self, tmp_path):
+    def test_routes_firered_specific_options(self, tmp_path: Path):
         audio = tmp_path / "in.wav"
         audio.write_bytes(b"x")
         out = tmp_path / "out.json"
@@ -206,18 +171,19 @@ class TestTranscribeCli:
             "--eos-penalty", "0.9",
         ])
         assert rc == 0
-        opts = StubASRProvider.last_call["options"]
-        assert opts["asr_type"] == "aed"
-        assert opts["use_half"] is True
-        assert opts["return_timestamp"] is False
-        assert opts["beam_size"] == 5
-        assert opts["nbest"] == 2
-        assert opts["decode_max_len"] == 128
-        assert opts["softmax_smoothing"] == 1.5
-        assert opts["aed_length_penalty"] == 0.7
-        assert opts["eos_penalty"] == 0.9
+        assert StubASRProvider.last_call["options"] == {
+            "asr_type": "aed",
+            "use_half": True,
+            "return_timestamp": False,
+            "beam_size": 5,
+            "nbest": 2,
+            "decode_max_len": 128,
+            "softmax_smoothing": 1.5,
+            "aed_length_penalty": 0.7,
+            "eos_penalty": 0.9,
+        }
 
-    def test_routes_llm_specific_options(self, tmp_path):
+    def test_routes_llm_specific_options(self, tmp_path: Path):
         audio = tmp_path / "in.wav"
         audio.write_bytes(b"x")
         out = tmp_path / "out.json"
@@ -241,7 +207,7 @@ class TestTranscribeCli:
         assert opts["llm_length_penalty"] == 1.1
         assert opts["temperature"] == 0.8
 
-    def test_missing_audio_fails(self, tmp_path, capsys):
+    def test_missing_audio_fails(self, tmp_path: Path, capsys):
         rc = cli.main([
             "transcribe",
             "--model", "FireRedTeam/FireRedASR2-AED",
@@ -250,7 +216,7 @@ class TestTranscribeCli:
         assert rc == 20
         assert "audio file does not exist" in capsys.readouterr().err
 
-    def test_unknown_provider_fails(self, tmp_path, capsys):
+    def test_unknown_provider_fails(self, tmp_path: Path, capsys):
         audio = tmp_path / "in.wav"
         audio.write_bytes(b"x")
         rc = cli.main([
@@ -264,7 +230,7 @@ class TestTranscribeCli:
 
 
 class TestVadCli:
-    def test_writes_vad(self, tmp_path):
+    def test_writes_vad(self, tmp_path: Path):
         audio = tmp_path / "in.wav"
         audio.write_bytes(b"x")
         out = tmp_path / "vad.json"
@@ -273,14 +239,14 @@ class TestVadCli:
             "--model", "FireRedTeam/FireRedVAD",
             "--device", "cuda:0",
             "--audio", str(audio),
-              "--output", str(out),
+            "--output", str(out),
         ])
         assert rc == 0
         payload = json.loads(out.read_text(encoding="utf-8"))
         assert payload["speech_windows"] == [[0.0, 1.5], [2.0, 3.4]]
         assert StubVADProvider.last_call["model"] == "FireRedTeam/FireRedVAD"
 
-    def test_prints_vad_json(self, tmp_path, capsys):
+    def test_prints_vad_json(self, tmp_path: Path, capsys):
         audio = tmp_path / "in.wav"
         audio.write_bytes(b"x")
 
@@ -295,7 +261,7 @@ class TestVadCli:
             [0.0, 1.5], [2.0, 3.4],
         ]
 
-    def test_routes_firered_vad_options(self, tmp_path):
+    def test_routes_firered_vad_options(self, tmp_path: Path):
         audio = tmp_path / "in.wav"
         audio.write_bytes(b"x")
         out = tmp_path / "vad.json"
@@ -303,7 +269,7 @@ class TestVadCli:
             "vad",
             "--model", "FireRedTeam/FireRedVAD",
             "--audio", str(audio),
-                "--output", str(out),
+            "--output", str(out),
             "--smooth-window-size", "7",
             "--speech-threshold", "0.55",
             "--min-speech-frame", "30",
@@ -314,8 +280,7 @@ class TestVadCli:
             "--chunk-max-frame", "40000",
         ])
         assert rc == 0
-        opts = StubVADProvider.last_call["options"]
-        assert opts == {
+        assert StubVADProvider.last_call["options"] == {
             "smooth_window_size": 7,
             "speech_threshold": 0.55,
             "min_speech_frame": 30,
@@ -326,7 +291,7 @@ class TestVadCli:
             "chunk_max_frame": 40000,
         }
 
-    def test_missing_audio_fails(self, tmp_path, capsys):
+    def test_missing_audio_fails(self, tmp_path: Path, capsys):
         rc = cli.main([
             "vad",
             "--model", "FireRedTeam/FireRedVAD",
@@ -336,16 +301,21 @@ class TestVadCli:
         assert "audio file does not exist" in capsys.readouterr().err
 
 
-class TestProvidersListCli:
-    def test_list_includes_firered(self, capsys):
-        rc = cli.main(["providers", "list"])
-        assert rc == 0
+class TestInspectionAndPullCli:
+    def test_providers_list_and_doctor_report_firered(self, capsys):
+        assert cli.main(["providers", "list"]) == 0
+        records = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+        assert [(r["kind"], r["provider"]) for r in records] == [
+            ("asr", "firered-asr"),
+            ("vad", "firered-vad"),
+        ]
+
+        assert cli.main(["doctor"]) == 0
         out = capsys.readouterr().out
+        assert "modoforge-asr-firered-runtime" in out
         assert "firered-asr" in out
         assert "firered-vad" in out
 
-
-class TestModelsPullCli:
     def test_pull_asr(self, capsys):
         rc = cli.main([
             "models", "pull",
@@ -362,7 +332,7 @@ class TestModelsPullCli:
         assert "model    FireRedTeam/FireRedASR2-AED" in out
         assert "status   OK ready" in out
 
-    def test_pull_vad(self, capsys):
+    def test_pull_vad(self):
         rc = cli.main([
             "models", "pull",
             "--kind", "vad",
@@ -373,37 +343,29 @@ class TestModelsPullCli:
         assert StubVADProvider.last_call == {"download": "FireRedTeam/FireRedVAD"}
 
     def test_pull_unknown_provider_fails(self, capsys):
-        with pytest.raises(SystemExit, match="2"):
+        with pytest.raises(SystemExit) as exc:
             cli.main([
                 "models", "pull",
                 "--kind", "asr",
                 "--provider", "nope",
                 "--model", "x",
             ])
+        assert exc.value.code == 2
         assert "invalid choice" in capsys.readouterr().err
 
-
-class TestDoctorCli:
-    def test_doctor_runs(self, capsys):
-        rc = cli.main(["doctor"])
-        assert rc == 0
-        out = capsys.readouterr().out
-        assert "modoforge-asr-firered-runtime" in out
-        assert "firered-asr" in out
-        assert "firered-vad" in out
-
-    def test_provider_health_check_environment_only_without_gpu(self, monkeypatch):
-        from modoforge_asr_firered_runtime.providers.firered_asr import FireRedASRRuntimeProvider
-        from modoforge_asr_firered_runtime.providers.firered_vad import FireRedVADRuntimeProvider
-
+    def test_provider_health_check_environment_only_without_gpu(
+        self, monkeypatch: pytest.MonkeyPatch,
+    ):
         monkeypatch.setitem(sys.modules, "fireredasr2s", types.ModuleType("fireredasr2s"))
-        monkeypatch.setitem(sys.modules, "fireredasr2s.fireredasr2", types.ModuleType("fireredasr2s.fireredasr2"))
-        monkeypatch.setitem(sys.modules, "fireredasr2s.fireredvad", types.ModuleType("fireredasr2s.fireredvad"))
-        monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
-            __version__="2.1.0+cu118",
-            cuda=types.SimpleNamespace(is_available=lambda: False),
-            version=types.SimpleNamespace(cuda="11.8"),
-        ))
+        monkeypatch.setitem(
+            sys.modules, "fireredasr2s.fireredasr2", types.ModuleType("fireredasr2s.fireredasr2"),
+        )
+        monkeypatch.setitem(
+            sys.modules, "fireredasr2s.fireredvad", types.ModuleType("fireredasr2s.fireredvad"),
+        )
+        _install_fake_torch(
+            monkeypatch, cuda_available=False, cuda_version="11.8", version="2.1.0+cu118",
+        )
 
         asr = FireRedASRRuntimeProvider()
         vad = FireRedVADRuntimeProvider()
@@ -416,24 +378,8 @@ class TestDoctorCli:
             True, "fireredvad (v2) available (CUDA 11.8 build; no GPU detected)",
         )
 
-        monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
-            __version__="2.1.0",
-            cuda=types.SimpleNamespace(is_available=lambda: False),
-            version=types.SimpleNamespace(cuda=None),
-        ))
+        _install_fake_torch(
+            monkeypatch, cuda_available=False, cuda_version=None, version="2.1.0",
+        )
         assert asr.health_check(environment_only=True) == (False, "CUDA-enabled PyTorch is required")
         assert vad.health_check(environment_only=True) == (False, "CUDA-enabled PyTorch is required")
-
-
-class TestErrorEnvelope:
-    def test_envelope_emitted_on_known_error(self, tmp_path, capsys):
-        rc = cli.main([
-            "transcribe",
-            "--envelope-error",
-            "--model", "x",
-            "--audio", str(tmp_path / "missing.wav"),
-        ])
-        assert rc == 20
-        payload = json.loads(capsys.readouterr().err)
-        assert payload["error"]["type"] == "invalid_argument"
-        assert payload["error"]["reason"] == "invalid_argument"

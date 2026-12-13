@@ -1,14 +1,9 @@
-"""CLI surface tests for the alignment subcommand of modoforge-asr-runtime.
-
-These tests stub out the heavy ML providers and verify only the CLI
-contract: input-json carries segment facts, language is a CLI flag, and
-success is signalled by exit code 0.
-"""
+"""CLI surface and provider boundary tests for alignment in modoforge-asr-runtime."""
 
 from __future__ import annotations
 
-import json
 import io
+import json
 import sys
 import types
 from pathlib import Path
@@ -16,20 +11,18 @@ from pathlib import Path
 import pytest
 
 from modoforge_asr_runtime import cli, providers
-from modoforge_asr_runtime.providers.base import (
-    ForcedAlignmentRuntimeProvider,
+from modoforge_asr_runtime.providers.base import ForcedAlignmentRuntimeProvider
+from modoforge_asr_runtime.providers.ctc import CTCForcedAlignmentProvider
+from modoforge_asr_runtime.providers.funasr_aligner import (
+    FunASRForcedAlignmentProvider,
 )
-
-
-# ── Stub provider ───────────────────────────────────────────────────
 
 
 class StubAlignmentProvider(ForcedAlignmentRuntimeProvider):
     name = "stub"
     last_call: dict | None = None
-    download_calls: list[dict] = []
 
-    def align(self, **kwargs):  # accept arbitrary kwargs from the CLI
+    def align(self, **kwargs):
         input_data = kwargs["input_payload"]
         StubAlignmentProvider.last_call = {
             "audio": str(kwargs["audio"]),
@@ -49,12 +42,12 @@ class StubAlignmentProvider(ForcedAlignmentRuntimeProvider):
                 "start": start,
                 "end": end,
                 "words": [
-                {
-                    "text": (seg.get("text") or "").strip() or "x",
-                    "start": start,
-                    "end": end,
-                    "score": 0.9,
-                }
+                    {
+                        "text": (seg.get("text") or "").strip() or "x",
+                        "start": start,
+                        "end": end,
+                        "score": 0.9,
+                    }
                 ],
             })
         return {
@@ -66,35 +59,26 @@ class StubAlignmentProvider(ForcedAlignmentRuntimeProvider):
         return True, "stub ready"
 
     def download_model(self, *, model, device):
-        StubAlignmentProvider.download_calls.append(
-            {"model": model, "device": device}
-        )
+        return None
 
 
 def _write_input(path: Path, *, segments: list[dict] | None = None) -> None:
-    payload = {"segments": segments or []}
-    path.write_text(json.dumps(payload), encoding="utf-8")
+    path.write_text(json.dumps({"segments": segments or []}), encoding="utf-8")
 
 
 @pytest.fixture
-def stub_alignment(monkeypatch):
-    monkeypatch.setitem(providers._ALIGNMENT_PROVIDERS, "stub",
-                        StubAlignmentProvider)
+def stub_alignment(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setitem(providers._ALIGNMENT_PROVIDERS, "stub", StubAlignmentProvider)
     StubAlignmentProvider.last_call = None
-    StubAlignmentProvider.download_calls = []
     return StubAlignmentProvider
-
-
-# ── Align: argparse contract ────────────────────────────────────────
 
 
 class TestAlignRequiresExplicitFlags:
     @pytest.mark.parametrize(
         "missing",
-        ["--provider", "--model", "--language",
-         "--audio", "--input-json"],
+        ["--provider", "--model", "--language", "--audio", "--input-json"],
     )
-    def test_missing_required_flag_fails(self, tmp_path, missing):
+    def test_missing_required_flag_fails(self, tmp_path: Path, missing: str, capsys):
         audio = tmp_path / "a.wav"
         audio.write_bytes(b"x")
         input_json = tmp_path / "in.json"
@@ -112,7 +96,8 @@ class TestAlignRequiresExplicitFlags:
         del argv[idx:idx + 2]
         with pytest.raises(SystemExit) as exc:
             cli.main(argv)
-        assert exc.value.code != 0
+        assert exc.value.code == 2
+        assert missing in capsys.readouterr().err
 
     @pytest.mark.parametrize(
         ("flag", "expected"),
@@ -121,7 +106,7 @@ class TestAlignRequiresExplicitFlags:
             ("--no-ctc-chunk-by-anchors", False),
         ],
     )
-    def test_ctc_chunk_by_anchors_is_a_boolean_flag(self, flag, expected):
+    def test_ctc_chunk_by_anchors_is_a_boolean_flag(self, flag: str, expected: bool):
         args = cli.build_parser().parse_args([
             "align",
             "--provider", "ctc",
@@ -131,19 +116,23 @@ class TestAlignRequiresExplicitFlags:
             "--input-json", "segments.json",
             flag,
         ])
-
         assert args.ctc_chunk_by_anchors is expected
 
 
 class TestAlignCommand:
-    def test_writes_aligned_json(self, stub_alignment, tmp_path):
+    def test_writes_aligned_json(self, stub_alignment, tmp_path: Path):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
         input_json = tmp_path / "input_segments.json"
         _write_input(
             input_json,
-            segments=[{"index": 0, "start": 0.0, "end": 1.5,
-                       "text": "hello", "speaker_id": "UNKNOWN"}],
+            segments=[{
+                "index": 0,
+                "start": 0.0,
+                "end": 1.5,
+                "text": "hello",
+                "speaker_id": "UNKNOWN",
+            }],
         )
         out_json = tmp_path / "out" / "aligned.json"
 
@@ -168,10 +157,9 @@ class TestAlignCommand:
         assert stub_alignment.last_call["model"] == "dummy"
         assert stub_alignment.last_call["device"] == "cpu"
         assert stub_alignment.last_call["language"] == "eng"
-        # default batch size from argparse
         assert stub_alignment.last_call["batch_size"] == 16
 
-    def test_prints_aligned_json(self, stub_alignment, tmp_path, capsys):
+    def test_prints_aligned_json(self, stub_alignment, tmp_path: Path, capsys):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
         input_json = tmp_path / "input.json"
@@ -189,11 +177,12 @@ class TestAlignCommand:
 
         assert rc == 0
         assert json.loads(capsys.readouterr().out) == {
-            "granularity": "word", "segments": [],
+            "granularity": "word",
+            "segments": [],
         }
 
     def test_reads_input_json_from_stdin(
-        self, stub_alignment, tmp_path, capsys, monkeypatch,
+        self, stub_alignment, tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch,
     ):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
@@ -211,10 +200,10 @@ class TestAlignCommand:
         ])
 
         assert rc == 0
-        assert StubAlignmentProvider.last_call["input_payload"] == input_payload
+        assert stub_alignment.last_call["input_payload"] == input_payload
         assert json.loads(capsys.readouterr().out)["granularity"] == "word"
 
-    def test_batch_size_flag(self, stub_alignment, tmp_path):
+    def test_batch_size_flag(self, stub_alignment, tmp_path: Path):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
         input_json = tmp_path / "input.json"
@@ -234,7 +223,7 @@ class TestAlignCommand:
         assert rc == 0
         assert stub_alignment.last_call["batch_size"] == 32
 
-    def test_unknown_provider_returns_invalid_argument(self, capsys, tmp_path):
+    def test_unknown_provider_returns_invalid_argument(self, capsys, tmp_path: Path):
         audio = tmp_path / "a.wav"
         audio.write_bytes(b"x")
         input_json = tmp_path / "in.json"
@@ -252,7 +241,7 @@ class TestAlignCommand:
         assert "unknown alignment provider" in capsys.readouterr().err
 
     def test_missing_audio_file_returns_invalid_argument(
-        self, stub_alignment, tmp_path, capsys,
+        self, stub_alignment, tmp_path: Path, capsys,
     ):
         input_json = tmp_path / "in.json"
         _write_input(input_json)
@@ -269,7 +258,7 @@ class TestAlignCommand:
         assert "audio file does not exist" in capsys.readouterr().err
 
     def test_missing_input_json_returns_invalid_argument(
-        self, stub_alignment, tmp_path, capsys,
+        self, stub_alignment, tmp_path: Path, capsys,
     ):
         audio = tmp_path / "input.wav"
         audio.write_bytes(b"x")
@@ -287,7 +276,7 @@ class TestAlignCommand:
 
 
 def test_funasr_aligner_runs_one_master_transcript_and_preserves_segments(
-    monkeypatch, tmp_path,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ):
     calls: list[dict] = []
 
@@ -304,10 +293,9 @@ def test_funasr_aligner_runs_one_master_transcript_and_preserves_segments(
             })
             return [{"timestamp": [[100, 200], [200, 350], [500, 650]]}]
 
-    monkeypatch.setitem(sys.modules, "funasr", types.SimpleNamespace(AutoModel=FakeAutoModel))
-    from modoforge_asr_runtime.providers.funasr_aligner import (
-        FunASRForcedAlignmentProvider,
-    )
+    fake_funasr = types.ModuleType("funasr")
+    setattr(fake_funasr, "AutoModel", FakeAutoModel)
+    monkeypatch.setitem(sys.modules, "funasr", fake_funasr)
 
     audio = tmp_path / "input.wav"
     audio.write_bytes(b"wav")
@@ -340,9 +328,9 @@ def test_funasr_aligner_runs_one_master_transcript_and_preserves_segments(
     assert payload["segments"][1]["end"] == pytest.approx(0.65)
 
 
-def test_ctc_master_dp_uses_loaded_alignment_dictionary(monkeypatch, tmp_path):
-    from modoforge_asr_runtime.providers.ctc import CTCForcedAlignmentProvider
-
+def test_ctc_master_dp_uses_loaded_alignment_dictionary(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+):
     alignment_dictionary = {"hello": 1, "<star>": 2}
     calls: dict[str, object] = {}
 
@@ -369,18 +357,21 @@ def test_ctc_master_dp_uses_loaded_alignment_dictionary(monkeypatch, tmp_path):
         calls["alignment"] = (emissions, tokens, dictionary)
         return "segments", 0
 
-    fake_aligner = types.SimpleNamespace(
-        generate_emissions=generate_emissions,
-        get_alignments=get_alignments,
-        get_spans=lambda tokens, segments, blank: calls.setdefault(
-            "spans", (tokens, segments, blank)
-        ) and "spans",
-        load_alignment_model=load_alignment_model,
-        postprocess_results=lambda text, spans, stride: [
-            {"text": "hello", "start": 0.1, "end": 0.5}
-        ],
-        preprocess_text=preprocess_text,
+    def get_spans(tokens, segments, blank):
+        calls["spans"] = (tokens, segments, blank)
+        return "spans"
+
+    fake_aligner = types.ModuleType("ctc_forced_aligner")
+    setattr(fake_aligner, "generate_emissions", generate_emissions)
+    setattr(fake_aligner, "get_alignments", get_alignments)
+    setattr(fake_aligner, "get_spans", get_spans)
+    setattr(fake_aligner, "load_alignment_model", load_alignment_model)
+    setattr(
+        fake_aligner,
+        "postprocess_results",
+        lambda text, spans, stride: [{"text": "hello", "start": 0.1, "end": 0.5}],
     )
+    setattr(fake_aligner, "preprocess_text", preprocess_text)
     monkeypatch.setitem(sys.modules, "ctc_forced_aligner", fake_aligner)
 
     result = CTCForcedAlignmentProvider()._run_master_dp(

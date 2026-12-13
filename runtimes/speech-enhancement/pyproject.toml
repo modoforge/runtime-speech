@@ -22,7 +22,6 @@ dependencies = [
 modoforge-speech-enhancement-runtime = "modoforge_speech_enhancement_runtime.cli:main"
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
 testpaths = ["tests"]
 
 [tool.uv.sources]
